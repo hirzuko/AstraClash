@@ -1,0 +1,913 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { ListView, ScrollView } from "std-widgets.slint";
+
+export global Ink {
+    in-out property <bool> motion: true;
+    in-out property <bool> sounds: true;
+    in-out property <bool> compact;
+    in-out property <bool> quick;
+    in-out property <string> tooltip;
+    in-out property <length> tip-y;
+    callback cue(int);
+    public function sound(id:int) { if (sounds) { cue(id); } }
+    out property <duration> fast: motion ? (quick ? 85ms : 155ms) : 0ms;
+    out property <duration> smooth: motion ? (quick ? 150ms : 285ms) : 0ms;
+    in-out property <bool> dark: true;
+    out property <color> raised: dark ? #2a3430 : #dcebe5;
+    out property <color> bg: dark ? #111615 : #eff6f2;
+    out property <color> surface: dark ? #202725 : #ffffff;
+    out property <color> fg: dark ? #e8edf0 : #1b2e3f;
+    out property <color> muted: dark ? #b3c2bc : #506777;
+    out property <color> line: dark ? #353e3b : #d7e4df;
+    out property <color> pick: dark ? #24493f : #b8efdc;
+    out property <color> accent: dark ? #92e4c6 : #126951;
+    out property <color> side: dark ? #161d1b : #e3efe9;
+    out property <color> hover: dark ? #323d39 : #d9eae4;
+    out property <color> signal: dark ? #92e4c6 : #176e60;
+    out property <color> alert: dark ? #ff9986 : #ac3928;
+}
+
+component Landscape inherits Rectangle {
+    private property <float> w: self.width / 1px;
+    private property <float> h: self.height / 1px;
+    background: Ink.dark ? #1d2b2a : #daeee7;
+    border-radius: 26px; clip: true;
+    Rectangle { width: 52px; height: 52px; border-radius: 26px;
+        x: parent.width * 0.79; y: parent.height * 0.19;
+        background: Ink.dark ? #e5d7ac : #fff9d6; }
+    Path { viewbox-width: root.w; viewbox-height: root.h;
+        fill: Ink.dark ? #29413d : #c1e1d6;
+        MoveTo { x: 0; y: root.h * 0.276; }
+        CubicTo { control-1-x: root.w * 0.150; control-1-y: root.h * 0.300; control-2-x: root.w * 0.215; control-2-y: root.h * 0.633; x: root.w * 0.450; y: root.h * 0.680; }
+        CubicTo { control-1-x: root.w * 0.706; control-1-y: root.h * 0.727; control-2-x: root.w * 0.711; control-2-y: root.h * 0.253; x: root.w; y: root.h * 0.229; }
+        LineTo { x: root.w; y: root.h; }
+        LineTo { x: 0; y: root.h; }
+        Close {}
+    }
+    Path { viewbox-width: root.w; viewbox-height: root.h;
+        fill: Ink.dark ? #36564d : #aad4c5;
+        MoveTo { x: 0; y: root.h * 0.606; }
+        CubicTo { control-1-x: root.w * 0.158; control-1-y: root.h * 0.382; control-2-x: root.w * 0.282; control-2-y: root.h * 0.921; x: root.w * 0.514; y: root.h * 0.924; }
+        CubicTo { control-1-x: root.w * 0.736; control-1-y: root.h * 0.924; control-2-x: root.w * 0.820; control-2-y: root.h * 0.397; x: root.w; y: root.h * 0.518; }
+        LineTo { x: root.w; y: root.h; }
+        LineTo { x: 0; y: root.h; }
+        Close {}
+    }
+    Path { viewbox-width: root.w; viewbox-height: root.h;
+        fill: Ink.dark ? #203b34 : #8ec6b2;
+        MoveTo { x: 0; y: root.h * 0.647; }
+        CubicTo { control-1-x: root.w * 0.221; control-1-y: root.h * 0.579; control-2-x: root.w * 0.245; control-2-y: root.h * 0.985; x: root.w * 0.495; y: root.h * 0.962; }
+        CubicTo { control-1-x: root.w * 0.760; control-1-y: root.h * 0.941; control-2-x: root.w * 0.851; control-2-y: root.h * 0.821; x: root.w; y: root.h * 0.609; }
+        LineTo { x: root.w; y: root.h; }
+        LineTo { x: 0; y: root.h; }
+        Close {}
+    }
+    Path { x: parent.width * 0.16; y: parent.height * 0.23; width: 46px; height: 19px;
+        commands: "M1 0Q7 0 11 5 Q15 0 21 0 M30 15 Q34 15 37 19 Q40 15 45 15";
+        stroke: Ink.muted; stroke-width: 1.6px; }
+}
+
+component Label inherits Text {
+    color: Ink.fg; font-size: 15px; font-weight: 500; vertical-alignment: center;
+    overflow: elide; min-width: 0px;
+}
+component Small inherits Label { font-size: 13px; color: Ink.muted; }
+component Heading inherits Label { font-size: 16px; font-weight: 700; }
+component Line inherits Rectangle { height: 1px; background: Ink.line; }
+component Btn inherits Rectangle {
+    in property <string> caption;
+    in property <bool> primary;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    callback clicked;
+    forward-focus: focus;
+    height: 36px; min-width: 72px;
+    accessible-role: button; accessible-label: caption;
+    animate background, border-color, opacity { duration: Ink.fast; easing: ease-out; }
+    background: area.pressed && enabled ? (primary ? Ink.accent.darker(13%) : Ink.pick) : primary ? (area.has-hover ? Ink.accent.brighter(10%) : Ink.accent) :
+        chosen ? Ink.pick : area.has-hover && enabled ? Ink.hover : Ink.raised;
+    border-radius: 18px; border-width: focus.has-focus ? 2px : 0px;
+    border-color: focus.has-focus ? Ink.fg : primary || chosen ? Ink.accent : Ink.line;
+    opacity: enabled ? (area.pressed ? 0.83 : 1) : 0.55;
+    Label { height: parent.height; text: root.caption; horizontal-alignment: center; font-size: 14px;
+        font-weight: 600; color: root.primary ? (Ink.dark ? #142921 : #ffffff) : root.chosen ? Ink.accent : Ink.fg; }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { Ink.sound(0); root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    area := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { Ink.sound(0); root.clicked(); } }
+}
+component Reveal inherits Rectangle {
+    private property <bool> start: true;
+    Timer { running: root.start; interval: 16ms; triggered => { root.start = false; } }
+    out property <length> offset: start && Ink.motion ? 12px : 0px;
+    opacity: start && Ink.motion ? 0.18 : 1;
+    animate offset, opacity { duration: Ink.smooth; easing: ease-out; }
+}
+
+component Choice inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    height: 34px; border-radius: 16px;
+    background: show-list.has-hover ? Ink.hover : Ink.raised;
+    Label { x: 14px; width: parent.width - 44px; font-size: 14px;
+        text: root.current-index < 0 ? "Выберите направление" : root.model[root.current-index]; }
+    Path {x: parent.width - 24px; y: 14px; width: 10px; height: 5px;
+        commands: "M1 1L6 6L11 1"; stroke: Ink.muted; stroke-width: 1.6px; }
+    show-list := TouchArea {mouse-cursor:pointer; clicked => { Ink.sound(0); choices.show(); }}
+    choices := PopupWindow {
+        x: 0px; y: root.height + 5px; width: root.width;
+        height: min(6,root.model.length) * 36px + 8px;
+        Reveal { y: self.offset / 2; height: parent.height - self.offset / 2;
+            background: Ink.raised; border-radius: 18px; clip: true;
+            border-width: 1px; border-color: Ink.line;
+            VerticalLayout {padding: 4px;
+                ListView {for name[i] in root.model: Rectangle {
+                    height: 36px; border-radius: 12px;
+                    background: root.current-index == i ? Ink.pick : pick-row.has-hover ? Ink.hover : Ink.raised;
+                    Label { x: 10px; width: parent.width - 20px; font-size: 14px; text: name; }
+                    pick-row := TouchArea {mouse-cursor:pointer; clicked => {Ink.sound(0);root.current-index=i; choices.close();}}
+                }}
+            }
+        }
+    }
+}
+
+component Entry inherits Rectangle {
+    in-out property <string> value <=> input.text;
+    in property <string> hint;
+    in property <bool> secret;
+    height: 36px; border-radius: 16px; background: Ink.raised;
+    border-width: input.has-focus ? 2px : 0px; border-color: input.has-focus ? Ink.accent : Ink.line;
+    forward-focus: input;
+    if input.text == "": Small { x: 16px; width: parent.width - 32px; text: root.hint; }
+    input := TextInput { x: 16px; width: parent.width - 32px; height: parent.height;
+        color: Ink.fg; font-size: 14px; vertical-alignment: center;
+        input-type: root.secret ? InputType.password : InputType.text; }
+}
+component Nav inherits Rectangle {
+    in property <string> caption;
+    in property <string> shape;
+    in property <bool> selected;
+    callback clicked;
+    height: 44px; border-radius: 22px;
+    background: selected ? Ink.pick : hit.has-hover ? Ink.hover : transparent;
+    accessible-role: button; accessible-label: caption;
+    animate background { duration: Ink.fast; }
+    Rectangle {width: 3px; x: 0px; border-radius: 2px; background:Ink.accent; height:root.selected ? 16px : 0px;animate height {duration:Ink.smooth; easing:ease-out;}}
+    Path { x: 12px; y: hit.pressed ? 14px : 12px; animate y {duration: Ink.fast;} width: 20px; height: 20px; viewbox-width: 24; viewbox-height: 24;
+        commands: root.shape; animate stroke {duration: Ink.smooth;} stroke-width: 2px; stroke: root.selected ? Ink.accent : Ink.muted; }
+    if root.width > 100px: Label { x: 44px; width: parent.width - 45px; text: root.caption;
+        color: root.selected ? Ink.accent : Ink.fg; font-weight: 600; }
+    hit := TouchArea { mouse-cursor: pointer;
+        changed has-hover => {
+            if self.has-hover && root.width < 100px {
+                Ink.tip-y = root.absolute-position.y;
+                Ink.tooltip = root.caption;
+            } else if Ink.tooltip == root.caption { Ink.tooltip = ""; }
+        }
+        clicked => { Ink.tooltip = ""; Ink.sound(0); root.clicked(); }
+    }
+}
+component Pair inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> value;
+    height: 34px; spacing: 12px;
+    Small { text: root.title; width: 160px; }
+    Label { text: root.value; font-weight: 550; }
+}
+export struct ProcessInfo { title:string, count:int, up:string, down:string }
+export struct Row { title:string, picked:bool, id:int, delay:string, protocol:string, favorite:bool }
+export struct Config { interval:int, hwid:bool, updated:int, due:int, name:string, local:bool, active:bool, detail:string, quota:string, initial:string }
+export struct RuleItem { disabled:bool, kind:string, value:string, target:string, id:int }
+export struct Sample { down:float, up:float }
+
+component CaptionButton inherits Rectangle {
+    in property <string> label;
+    in property <string> shape;
+    in property <bool> close;
+    callback clicked;
+    width: 44px; height: 32px; border-radius: 16px;
+    accessible-role:button;accessible-label:label;
+    background: hit.has-hover ? (close ? Ink.alert : hit.pressed ? Ink.pick : Ink.hover) : transparent;
+    animate background {duration:Ink.fast;easing:ease-out;}
+    Path {width:16px;height:16px;viewbox-width:20;viewbox-height:20;commands:root.shape;
+        stroke:root.close && hit.has-hover ? (Ink.dark ? #35181a : #fff) : Ink.fg;stroke-width:1.45px;}
+    hit := TouchArea {mouse-cursor:pointer;clicked=>{root.clicked();}}
+}
+export component App inherits Window {
+    title: "AstraClash"; no-frame: true;
+    callback window-action(string);
+    min-width: 800px; min-height: 582px; preferred-width: 946px; preferred-height: 688px;
+    background: Ink.bg; default-font-family: "Segoe UI"; default-font-size: 14px;
+    in-out property <int> page: 0;
+    in property <bool> online;
+    in property <bool> ready;
+    in property <bool> busy;
+    in property <bool> proxy;
+    in property <bool> tun;
+    in property <bool> service;
+    in property <bool> installed;
+    in property <bool> boot-tun;
+    in-out property <bool> prefer-tun;
+
+    in-out property <bool> confirm-remove;
+    property <bool> connected: root.proxy || root.tun;
+    callback method(bool);
+    in property <bool> other;
+    in property <string> status: "Проверка…";
+    in property <string> active: "—";
+    in property <string> mode: "—";
+    in property <string> node: "—";
+    in property <string> down: "0 Б/с";
+    in property <string> up: "0 Б/с";
+    in property <string> note;
+    in property <bool> failure;
+    in property <[Sample]> history;
+    in property <[ProcessInfo]> apps;
+    in property <[string]> events;
+    in-out property <bool> paused;
+    in-out property <bool> journal;
+    in-out property <string> app-filter;
+    in property <[Row]> groups;
+    in property <[Row]> nodes;
+    in property <[Config]> profiles;
+    in property <[RuleItem]> rules;
+    in property <[string]> destinations;
+    in property <[string]> conditions;
+    in-out property <bool> provider: false;
+    in-out property <bool> importing: false;
+    in-out property <int> edit-index: -1;
+    in-out property <int> rule-kind: 0;
+    in-out property <int> rule-dest: 0;
+    in-out property <string> rule-value;
+    in-out property <string> rule-filter;
+    in-out property <bool> deleting;
+    in property <string> quota;
+    in property <string> details;
+    in property <string> pending;
+
+    in property <int> personal-count;
+    in property <string> rule-profile;
+    in-out property <string> menu-name;
+    in-out property <bool> menu-local;
+    callback open-rules(string);
+    callback drain();
+    changed filter => {root.drain();}
+    changed paused => {root.drain();}
+    callback paste();
+    in property <int> login-mode: -1;
+    in property <bool> saving-login;
+    in property <string> login-note;
+    callback login(int);
+    callback effects(bool,bool);
+    callback rule-action(string,int);
+    property <bool> arriving: true;
+    property <bool> group-change;
+    Timer { interval: 32ms; running: root.group-change; triggered => { root.group-change=false; } }
+    changed group => {root.group-change=Ink.motion;}
+    callback style(bool,bool);
+    in-out property <int> settings-tab;
+    private property <bool> changing-tab;
+    changed settings-tab => {root.changing-tab=Ink.motion;}
+    Timer {interval:16ms;running:root.changing-tab;triggered=>{root.changing-tab=false;}}
+
+    Timer { interval: 45ms; running: root.arriving; triggered => { root.arriving = false; } }
+    changed page => {
+        if root.page != 2 {root.sub-edit=""; root.importing=false;} root.confirm-remove=false; root.paused=false; root.filter=""; root.deleting=false;
+        if root.page == 3 && root.login-mode < 0 && !root.saving-login { root.login(-1); }
+        root.drain();root.menu-name=""; root.arriving = Ink.motion; root.address=""; root.picking=false;
+    }
+    changed active => { root.rule-filter="";}
+    changed provider => {root.rule-filter="";root.rule-action("filter",-1);}
+    changed rule-filter => { root.rule-action("filter",-1); }
+    in property <bool> selectable;
+    in property <int> group;
+    in-out property <string> filter;
+    in-out property <string> profile-name;
+    in-out property <string> address;
+    in-out property <string> agent: "clash.meta";
+    callback act(string,string,string);
+    callback import-profile(string,string,string,int,bool);
+    callback configure(string,int,bool);
+    in-out property <string> sub-edit;
+    in-out property <int> interval: 4;
+    in-out property <bool> send-id;
+    in property <int> now-minutes;
+    in-out property <int> last-update;
+    in-out property <int> saved-interval;
+    in-out property <int> next-update;
+    pure function remaining(minutes:int)->string {
+        return minutes <= 0 ? "по расписанию" : minutes < 60 ? "через " + minutes + " мин" :
+            "через " + Math.floor(minutes / 60) + " ч" + (Math.mod(minutes,60) == 0 ? "" : " " + Math.mod(minutes,60) + " мин");
+    }
+    private property <[string]> intervals: ["Вручную","1 час","3 часа","6 часов","12 часов","24 часа","2 дня","3 дня","7 дней"];
+    pure function age(minutes:int)->string {
+        return minutes <= 0 ? "только что" : minutes < 60 ? minutes + " мин назад" :
+            minutes < 1440 ? Math.floor(minutes / 60) + " ч назад" : Math.floor(minutes / 1440) + " дн назад";
+    }
+    in property <int> theme-index; callback theme(int);
+    in-out property <bool> picking: false;
+    in-out property <bool> expanded: false;
+    in property <bool> sorted;
+    in property <bool> favorites-only;
+    in property <bool> scanning;
+    in property <string> scan-progress;
+    in property <string> current-group;
+    Rectangle {y:0px;height:42px;background:Ink.side;
+        Path {x:20px;y:11px;width:24px;height:20px;fill:Ink.accent;
+            commands:"M2 16L9 4h6L8 16h6l4-7 4 7-3 5H5Z";}
+        Label {x:56px;width:136px;text:"AstraClash";font-size:14px;font-weight:700;}
+        TouchArea {
+            width: parent.width - 146px;x:0px;
+            double-clicked => {root.maximized=!root.maximized;}
+            moved => {if self.pressed && (abs(self.mouse-x - self.pressed-x)>3px || abs(self.mouse-y - self.pressed-y)>3px) {root.window-action("move");}}
+        }
+        HorizontalLayout {width:136px;x:parent.width - self.width - 6px;y:5px;height:32px;spacing:2px;
+            CaptionButton {label:"Свернуть";shape:"M3 10H17";clicked=>{root.minimized=true;}}
+            CaptionButton {label:root.maximized ? "Восстановить" : "Развернуть";
+                shape:root.maximized ? "M3 7H13V17H3Z M7 7V3H17V13H13" : "M4 4H16V16H4Z"; clicked=>{root.maximized=!root.maximized;}}
+            CaptionButton {label:"Закрыть окно";close:true;shape:"M4 4L16 16M16 4L4 16";clicked=>{root.window-action("close");}}
+        }
+    }
+    HorizontalLayout { y:42px;height:parent.height - 42px;
+        Rectangle { width: root.expanded ? 174px : 64px; background: Ink.side;
+            animate width { duration: Ink.smooth; easing: ease-in-out; }
+            VerticalLayout { padding: 10px; spacing: 6px;
+                Nav { caption: "Обзор"; shape: "M3 10L12 3l9 7v11h-7v-7h-4v7H3Z"; selected: root.page == 0; clicked => {root.filter = ""; root.page = 0;} }
+                Nav { caption: "Конфиги"; shape: "M2 6h8l2 3h10v11H2Z M3 5V3h8l2 3h7v3"; selected: root.page == 2; clicked => {root.page = 2;} }
+                Nav { caption: "Серверы"; shape: "M3 3 L21 3 L21 10 L3 10 Z M3 14 L21 14 L21 21 L3 21 Z M6 6.5 L10 6.5 M6 17.5 L10 17.5"; selected: root.page == 1; clicked => {root.filter = ""; root.page = 1;} }
+                Nav { caption: "Монитор"; shape: "M2 12H7L10 4L14 20L17 12H22"; selected: root.page == 5; clicked => {root.page = 5;} }
+                Nav { caption: "Правила"; shape: "M3 5H21M3 12H21M3 19H21 M7 2V8M16 9V15M10 16V22"; selected: root.page == 4; clicked => {root.open-rules("");} }
+                Rectangle { vertical-stretch: 1; }
+                Nav { caption: "Настройки"; shape: "M3 7 H7 M12 7 H21 M7 4 H12 V10 H7 Z M3 17 H13 M18 17 H21 M13 14 H18 V20 H13 Z"; selected: root.page == 3; clicked => {root.page = 3;} }
+                Line {}
+                Nav { caption: root.expanded ? "Свернуть" : "Развернуть"; shape: "M3 4h18v16H3Z M9 4v16"; clicked => {root.expanded = !root.expanded;} }
+            }
+        }
+        Rectangle { width: 1px; background: Ink.line; }
+        VerticalLayout {
+            Rectangle { vertical-stretch: 1;
+                Rectangle { x: 0px; y: root.arriving && Ink.motion ? 9px : 0px;
+                animate y { duration: root.arriving ? 0ms : Ink.smooth; easing: ease-out; }
+                if root.page == 1: VerticalLayout { padding: 20px; spacing: 14px;
+                    HorizontalLayout { height: 44px; spacing: 14px;
+                        Heading { text: "Серверы"; width: 90px; }
+                        Rectangle { width: 194px; border-radius: 22px; background: profile-switch.has-hover ? Ink.hover : Ink.raised;
+                            Path { x: 16px; y: 13px; width: 19px; height: 17px; stroke: Ink.accent; stroke-width: 1.7px; commands: "M2 6h8l2 3h10v11H2Z M3 5V3h8l2 3h7v3"; }
+                            Label { x: 46px; width: parent.width - 80px; text: root.active == "direct" ? "Конфиги" : root.active; font-weight: 600; }
+                            Path { x: parent.width - 28px; y: 19px; width: 10px; height: 5px; stroke: Ink.muted; stroke-width: 1.7px; commands: "M1 1L6 6L11 1"; }
+                            profile-switch := TouchArea {mouse-cursor:pointer; clicked => {Ink.sound(0);if root.profiles.length == 0 {root.page=2;} else {root.picking=true;}} }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+
+                        Rectangle { width: 164px;
+                            Btn { y: 4px; primary: true; enabled: root.scanning || (root.online && !root.busy && (!root.ready || root.nodes.length > 0));
+                                caption: root.scanning ? "Стоп  " + root.scan-progress : root.ready ? (root.favorites-only || root.filter != "" ? "Пинг списка" : "Пинг всех серверов") : "Запустить ядро";
+                                clicked => {root.act(root.ready ? "batch" : "start","","");} }
+                        }
+                    }
+                    HorizontalLayout {height: 36px; spacing: 10px;
+                        Entry { hint: "Поиск сервера или протокола"; value <=> root.filter; }
+                        Btn { width: 124px; caption: "Избранное"; chosen: root.favorites-only; clicked => {root.act("favorites","","");} }
+                        Btn { width: 123px; caption: root.sorted ? "По пингу  ↑" : "По порядку"; chosen: root.sorted; clicked => {root.act("sort","","");} }
+                    }
+                    HorizontalLayout { spacing: 12px;
+                        if root.groups.length > 0: VerticalLayout { width: 152px; spacing: 6px;
+                            Small { height: 24px; text: "Группы"; }
+                            ListView { for g in root.groups: Rectangle { height: 44px; Btn { x: g.picked ? 6px : 0px; width:parent.width - 6px; animate x {duration:Ink.smooth; easing:ease-out;} y: 0px; caption: g.title; chosen: g.picked;
+                                enabled: !root.busy; clicked => {root.filter = ""; root.act("group",g.id + "","");} } } }
+                        }
+                        Rectangle { background: Ink.surface; border-radius: 20px; clip: true;
+                            if root.nodes.length == 0: Small { text: root.favorites-only ? "Нет избранных серверов" : root.filter != "" ? "Нет совпадений" : "В этом профиле нет серверов"; horizontal-alignment: center; }
+                            ListView { x: root.group-change ? 15px : 0px; animate x {duration: root.group-change ? 0ms : Ink.smooth;easing:ease-out;}
+                            for n in root.nodes: Rectangle {
+                                height: Ink.compact ? 50px : 64px; animate height, background { duration: Ink.fast; }
+                                background: select-area.pressed ? Ink.pick : n.picked ? Ink.pick : select-area.has-hover ? Ink.hover : Ink.surface;
+
+                                Rectangle { width: 4px; x: 0px; height: n.picked ? parent.height * 0.58 : 0px; background: Ink.accent; border-radius: 2px;
+                                    animate height {duration: Ink.smooth;easing:ease-out;} }
+                                HorizontalLayout { padding-left: select-area.has-hover || n.picked ? 23px : 16px; padding-right: 12px; spacing: 8px;
+                                    animate padding-left {duration:Ink.fast;easing:ease-out;}
+                                    Rectangle {
+                                        VerticalLayout { padding-top: Ink.compact ? 4px : 10px; padding-bottom: Ink.compact ? 4px : 10px;
+                                            Label { text: n.title; font-weight: 650; }
+                                            Small { text: n.protocol; }
+                                        }
+                                        select-area := TouchArea { enabled: root.ready && root.selectable && !root.busy && !n.picked;
+                                            mouse-cursor: pointer; clicked => {Ink.sound(0);root.act("select",root.group + "",n.id + "");} }
+                                    }
+                                    Label { text: n.picked ? "✓" : ""; width: 20px; color: Ink.accent; }
+                                    Rectangle { width: 34px;
+                                        Path { width: heart.pressed ? 24px : 18px; height: self.width - 1px; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+                                            animate width {duration: Ink.fast; easing: ease-out;} stroke-width: 1.6px;
+                                            commands: "M12 20L3 11C-1 4 7 0 12 7c5-7 13-3 9 4Z";
+                                            animate fill, stroke { duration: Ink.smooth; }
+                                            stroke: n.favorite || heart.has-hover ? Ink.accent : Ink.muted; fill: n.favorite ? Ink.accent : transparent; }
+                                        heart := TouchArea { mouse-cursor: pointer; clicked => {Ink.sound(0);root.act("favorite",n.title,"");} }
+                                    }
+                                    Rectangle { width: 82px;
+                                        Rectangle { height: test.pressed ? 26px : test.has-hover ? 36px : 32px; border-radius: 16px; background: test.has-hover ? Ink.hover : n.picked ? Ink.surface : Ink.raised; animate height, background {duration:Ink.fast;} }
+                                        Label { text: root.pending == n.title ? "•••" : n.delay != "" ? n.delay : root.ready ? "Пинг" : "—"; horizontal-alignment: center; font-weight: 600;
+                                            color: n.delay == "Сбой" ? Ink.alert : n.delay != "" || test.has-hover ? Ink.signal : Ink.muted; }
+                                        test := TouchArea { enabled: root.ready && !root.busy && !root.scanning; mouse-cursor: pointer;
+                                            clicked => {Ink.sound(0);root.act("ping",root.group + "",n.id + "");} }
+                                    }
+                                }
+                                Line { y: parent.height - 1px; }
+                            } }
+                        }
+                    }
+                }
+                if root.page == 0: VerticalLayout { padding: 22px; spacing: 14px;
+                    HorizontalLayout { height: 44px; spacing: 12px;
+                        Rectangle { width: 194px; border-radius: 22px; background: switcher.has-hover ? Ink.hover : Ink.raised;
+                            Path { x: 16px; y: 13px; width: 19px; height: 17px; stroke: Ink.accent; stroke-width: 1.7px; commands: "M2 6h8l2 3h10v11H2Z M3 5V3h8l2 3h7v3"; }
+                            Label { x: 46px; width: parent.width - 80px; text: root.active == "direct" ? "Конфиги" : root.active; font-weight: 600; }
+                            Path { x: parent.width - 28px; y: 19px; width: 10px; height: 5px; stroke: Ink.muted; stroke-width: 1.7px; commands: "M1 1L6 6L11 1"; }
+                            switcher := TouchArea {mouse-cursor:pointer; clicked => {Ink.sound(0);if root.profiles.length == 0 {root.page=2;} else {root.picking=true;}} }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Rectangle { width: 336px; border-radius: 22px; background: Ink.surface;
+                            HorizontalLayout {padding: 4px;
+                                for title[i] in ["Правила","Глобальный","Напрямую"]: Btn {
+                                    background: self.chosen ? Ink.pick : transparent;
+                                    caption: title; enabled: root.ready && !root.busy; chosen: root.mode == title;
+                                    clicked => {root.act("mode", i == 0 ? "rule" : i == 1 ? "global" : "direct","");}
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout { height: 20px; padding-left: 12px; padding-right: 12px;
+                        Small { text: root.details; }
+                        Small { text: root.quota; horizontal-alignment: right; }
+                    }
+                    Rectangle { vertical-stretch: 1; min-height: 224px;
+                        Landscape {}
+                        if root.busy && Ink.motion: Rectangle {width: 150px; height: 150px; border-radius:75px;
+                            border-color: Ink.accent; border-width: 2px; opacity: 0.45;
+                            animate width {duration: Ink.smooth;}
+                        }
+                        VerticalLayout { alignment: center; spacing: 12px;
+                            Heading { height: 24px; horizontal-alignment: center;
+                                text: !root.online ? root.status : root.tun ? (root.ready ? "TUN включён" : "Запуск TUN…") : root.other ? "Включён другой прокси" : root.proxy ? (root.ready ? "Прокси включён" : "Ядро недоступно") : "Отключено"; }
+                            Rectangle { height: 146px;
+                                Rectangle { width: power.has-hover ? 144px : 136px; height: self.width; border-radius: root.connected ? 49px : 68px; animate border-radius {duration: Ink.smooth;}
+                                    animate width { duration: Ink.smooth; }
+                                    background: Ink.dark ? #34534a : #badbce;
+                                }
+                                Rectangle { width: power.pressed ? 104px : power.has-hover ? 122px : 116px;
+                                    height: self.width; border-radius: root.connected ? 42px : self.width/2; animate border-radius {duration: Ink.smooth;}
+                                    animate width { duration: Ink.fast; easing: ease-out; }
+                                    background: Ink.accent;
+                                    border-color: Ink.accent; border-width: 2px;
+                                    animate background {duration: Ink.smooth;}
+                                    opacity: power.enabled ? 1 : 0.5;
+                                    Path { height: 40px; width: 40px; x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+                                        commands: "M12 2V12 M6 5 A9 9 0 1 0 18 5";
+                                        stroke: Ink.bg; stroke-width: 4px; }
+                                    power := TouchArea { mouse-cursor: pointer; enabled: root.online && (root.tun || !root.other) && !root.busy;
+                                        clicked => { Ink.sound(0); if root.tun {root.act("tun","off","");}
+                                            else if root.proxy {root.act("proxy","off","");}
+                                            else if root.active == "direct" {root.page=2;}
+                                            else if root.prefer-tun && !root.service {root.page=3;root.settings-tab=0;}
+                                            else if root.prefer-tun {root.act("tun","on","");}
+                                            else {root.act("connect","","");} } }
+                                }
+                            }
+                            Label { height: 22px; font-weight: 600; horizontal-alignment: center;
+                                text: root.busy ? "Выполняется…" : root.connected ? "Отключить" : root.active == "direct" ? "Выбрать конфиг" : root.prefer-tun ? "Подключить TUN" : "Подключить прокси"; }
+                        }
+                    }
+                    HorizontalLayout { height: 82px; spacing: 14px;
+                    Rectangle { horizontal-stretch: 1; border-radius: 22px;
+                        background: open-nodes.has-hover ? Ink.hover : Ink.surface;
+                        animate background { duration: Ink.fast; }
+                        HorizontalLayout { padding: 18px; spacing: 12px;
+                            Rectangle {width: 46px; border-radius: 23px; background: Ink.pick;
+                                Path { width: 19px; height: 19px; x: 13px; y: 13px; stroke: Ink.accent; stroke-width: 1.6px; commands: "M12 22 C9 18 4 14 4 9 A8 8 0 1 1 20 9 C20 14 15 18 12 22Z M15 9 A3 3 0 1 0 9 9 A3 3 0 1 0 15 9"; }
+                            }
+                            VerticalLayout {
+                                Heading { text: root.active == "direct" ? "Выбрать конфиг" : root.ready ? root.node : root.active; }
+                                Small { text: root.active == "direct" ? "Открыть конфиги" : root.ready ? "Выбранный сервер" : "Выбрать сервер"; }
+                            }
+                            Rectangle { width: 16px;
+                                Path { width: 7px; height: 14px; y: 16px; stroke: Ink.accent; stroke-width: 2px; commands: "M1 1L8 8L1 15"; }
+                            }
+                        }
+                        open-nodes := TouchArea { mouse-cursor: pointer; clicked => {Ink.sound(0);root.page = root.active == "direct" ? 2 : 1;} }
+                    }
+
+                        Rectangle { horizontal-stretch: 1; border-radius: 22px; background: Ink.surface;
+                            HorizontalLayout { padding: 18px; spacing: 12px;
+                                VerticalLayout { width: 115px;
+                                    Label { text: "↓   " + root.down; color: Ink.signal; font-weight: 600; }
+                                    Label { text: "↑   " + root.up; color: Ink.muted; }
+                                }
+                                Rectangle { clip: true;
+                                    for s[i] in root.history: Rectangle {
+                                        width: parent.width / 60; x: i * self.width;
+                                        Rectangle { animate height {duration: Ink.smooth; easing: ease-out;} height: s.down * 22px; y: 24px - self.height; background: Ink.accent; }
+                                        Rectangle { animate height {duration: Ink.smooth; easing: ease-out;} height: s.up * 18px; y: 26px; background: Ink.muted; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.page == 2: VerticalLayout { padding: 20px; spacing: 14px;
+                    HorizontalLayout { height: 36px;
+                        Heading { text: "Конфиги   ·   " + root.profiles.length; }
+                        Btn { width: 152px; caption: root.importing ? "Отмена" : "+  Добавить"; primary: !root.importing;
+                            clicked => {root.importing = !root.importing; root.address = "";root.send-id=false;root.interval=4;root.agent="clash.meta";root.profile-name="";} }
+                    }
+                    if root.importing: Reveal {height: 174px - self.offset;
+                        VerticalLayout { spacing: 10px; height: 174px; y: -parent.offset;
+                        HorizontalLayout { height: 36px; spacing: 10px;
+                            Entry { hint: "Название"; value <=> root.profile-name; }
+                            Entry { hint: "User-Agent"; value <=> root.agent; }
+                        }
+                        HorizontalLayout { height: 36px; spacing: 10px;
+                            Entry { hint: "HTTPS-подписка или ссылки vless://, ss://, trojan://…"; value <=> root.address; secret: true; }
+                            Btn { width: 138px; caption: "Из буфера"; enabled: !root.busy; clicked => {root.paste();} }
+                        }
+                        HorizontalLayout { height: 36px; spacing: 12px;
+                            Label { text: "Автообновление"; width: 140px; }
+                            Choice { model: root.intervals; current-index <=> root.interval; }
+                            Btn { width: 152px; caption: root.send-id ? "HWID включён" : "HWID выключен"; chosen: root.send-id;
+                                clicked => {root.send-id=!root.send-id;} }
+                        }
+                        HorizontalLayout { height: 36px;
+                            Small { text: root.send-id ? "Подписка получит хеш ID устройства и версию Windows" : "Интервал и HWID применяются только к HTTPS-подпискам"; }
+                            Btn { caption: "Сохранить"; width: 124px; primary: true; enabled: root.profile-name != "" && root.address != "" && !root.busy;
+                                clicked => {root.import-profile(root.profile-name,root.agent,root.address,root.interval,root.send-id); root.address = "";} }
+                        }
+                    }
+                    }
+                    if root.profiles.length == 0: Small { height: 20px; text: "Добавьте подписку, чтобы увидеть серверы"; }
+                    ScrollView {
+                        content-height: Math.ceil(root.profiles.length/2) * 232px;
+                        for p[i] in root.profiles: Rectangle {
+                            width: (parent.width - 14px)/2; height: p.local ? 178px : 218px;
+                            x: (i - 2 * Math.floor(i/2)) * (self.width + 14px); y: Math.floor(i/2) * 232px;
+                            border-radius: 22px; border-width: card.has-hover ? 1px : 0px;
+                            border-color: Ink.accent;
+                            background: card.pressed || p.active ? Ink.pick : card.has-hover ? Ink.hover : Ink.surface;
+                            animate background, border-color {duration: Ink.fast;}
+                            Rectangle { height: 120px; y: 0;
+                                VerticalLayout {padding: 18px; spacing: 9px;
+                                    HorizontalLayout { spacing: 12px; height: 40px;
+                                        Rectangle { width: 40px; border-radius: 20px; background: p.active ? Ink.accent : Ink.raised;
+                                            Heading { text: p.initial; horizontal-alignment: center; color: p.active ? Ink.bg : Ink.fg; } }
+                                        Heading { text: p.name; }
+                                        if p.active: Label {text: "✓"; color: Ink.signal; width: 18px;}
+                                        Rectangle {width: 32px;}
+                                    }
+                                    Small { text: p.detail; }
+                                    Small { text: p.quota; }
+                                }
+                                card := TouchArea { enabled: root.online && !root.busy; mouse-cursor: pointer;
+                                    clicked => { Ink.sound(0); root.act("use",p.name,""); } }
+                            }
+
+                            Rectangle {x: parent.width - 53px; y: 20px; width: 36px; height: 36px; border-radius: 18px;
+                                background: dots.has-hover ? Ink.hover : Ink.raised;
+                                animate background {duration:Ink.fast;}
+                                for j in 3: Rectangle {width:4px; height:4px; border-radius:2px; x:9px + 7px*j; background:Ink.fg;}
+                                dots := TouchArea {mouse-cursor:pointer; enabled:!root.busy; accessible-role:button;accessible-label:"Меню конфига";
+                                    clicked => {Ink.sound(0);root.menu-name=p.name;root.menu-local=p.local;root.interval=p.interval;root.saved-interval=p.interval;root.send-id=p.hwid;root.last-update=p.updated;root.next-update=p.due;root.importing=false;root.address="";}}
+                            }
+                            if !p.local: Rectangle { x: 16px; width: parent.width - 32px; y: 118px; height: 36px;
+                                background: opt.has-hover ? Ink.hover : transparent; border-radius: 12px;
+                                HorizontalLayout { spacing: 6px; padding-left: 3px; padding-right: 6px;
+                                    Path { width: 16px; height: 16px; y: 10px; stroke: Ink.muted; stroke-width: 1.5px;
+                                        commands: "M12 2 A10 10 0 1 1 11.99 2 M12 6V12L16 14"; }
+                                    Small { text: root.intervals[p.interval] + (p.hwid ? "   ·   HWID" : ""); }
+                                    Small { text: "Настроить   ›"; color: Ink.accent; width: 96px; horizontal-alignment: right; font-weight: 600; }
+                                }
+                                opt := TouchArea {mouse-cursor:pointer; enabled: !root.busy;
+                                    clicked => { Ink.sound(0);root.importing=false;root.address="";root.sub-edit=p.name;root.interval=p.interval;root.send-id=p.hwid;root.last-update=p.updated;root.saved-interval=p.interval;root.next-update=p.due; } }
+                            }
+                            HorizontalLayout { y: p.local ? 126px : 166px; height: 36px; x: 18px; width: parent.width - 36px; spacing: 10px;
+                                Btn { caption: p.active ? "Серверы  →" : "Выбрать"; primary: p.active; enabled: !root.busy && root.online; clicked => {root.act("use",p.name,"");} }
+                                if !p.local: Btn { caption: "Обновить"; width: 110px; enabled: !root.busy && root.online;
+                                    clicked => {root.act("refresh",p.name,"");} }
+                            }
+                        }
+                    }
+                }
+                if root.page == 4: VerticalLayout { padding: 18px; spacing: 9px;
+                    HorizontalLayout { height: 36px; spacing: 8px;
+                        Btn {caption:"‹   Конфиги"; width:104px; clicked => {root.page=2;}}
+                        Heading { text: root.rule-profile == "direct" ? "Правила" : root.rule-profile; }
+                        Btn { width: 76px; caption: "Мои"; chosen: !root.provider; clicked => {root.edit-index=-1; root.provider = false;} }
+                        Btn { width: 108px; caption: "Подписка"; chosen: root.provider; clicked => {root.edit-index=-1; root.provider = true;} }
+                        Btn { width: 122px; caption: "+   Правило"; primary: true; enabled: root.rule-profile != "direct" && root.online && !root.busy;
+                            clicked => {root.provider=false;root.rule-action("new",-1);} }
+                    }
+                    Entry { hint: "Поиск по приложению, домену или адресу"; value <=> root.rule-filter; }
+                    HorizontalLayout { spacing: 12px;
+                        Rectangle { background: Ink.surface; border-radius: 18px; clip: true;
+                            if root.rules.length == 0: Small { x: 15px; width: parent.width - 30px; wrap: word-wrap; horizontal-alignment: center;
+                                text: root.rule-profile == "direct" ? "Сначала выберите конфиг" : root.rule-filter != "" ? "Нет совпадений" : "Здесь появятся ваши правила"; }
+                            ListView { for r in root.rules: Rectangle { height: 64px;
+                                background: r.id == root.edit-index && !root.provider ? Ink.pick : edit.has-hover ? Ink.hover : Ink.surface;
+                                animate background { duration: Ink.fast; }
+                                HorizontalLayout { padding-left: 14px; padding-right: root.provider ? 14px : 72px; spacing: 8px;
+                                    VerticalLayout { padding-top: 9px; padding-bottom: 9px;
+                                        Label { text: r.value; color: r.disabled ? Ink.muted : Ink.fg; font-weight: 600; }
+                                        Small { text: r.disabled ? "Выключено  ·  " + r.kind : r.kind; }
+                                    }
+                                    Small { text: r.target; color: r.disabled ? Ink.muted : Ink.signal; width: 94px; horizontal-alignment: right; }
+                                }
+                                edit := TouchArea { x: 0px; width: parent.width - 66px; enabled: !root.busy && !root.provider; mouse-cursor: pointer;
+                                    clicked => {Ink.sound(0);root.rule-action("edit",r.id);} }
+                                if !root.provider: Rectangle { opacity: root.edit-index == -1 ? 1 : 0.4; x: parent.width - 62px; width: 48px; height: 40px;
+                                    Rectangle { width: 44px; height: 26px; border-radius: 13px;
+                                        background: r.disabled ? Ink.line : Ink.accent;
+                                        animate background { duration: Ink.fast; }
+                                        Rectangle { width: toggle.pressed ? 21px : 18px; height: 18px; border-radius: 10px;
+                                            x: r.disabled ? 4px : parent.width - self.width - 4px;
+                                            background: r.disabled ? Ink.muted : Ink.bg;
+                                            animate x, width {duration: Ink.smooth; easing: ease-out;}
+                                        }
+                                    }
+                                    toggle := TouchArea { enabled: !root.busy && root.edit-index == -1; mouse-cursor: pointer;
+                                        accessible-role: checkbox; accessible-checked: !r.disabled; accessible-label: r.value;
+                                        clicked => { Ink.sound(0); root.rule-action("toggle",r.id); }
+                                    }
+                                }
+                                Line { y: parent.height - 1px; }
+                            } }
+                        }
+                        if root.edit-index != -1: Reveal { width: 278px - self.offset; border-radius: 18px; background: Ink.surface;
+                            VerticalLayout { padding: 14px; spacing: 7px;
+                                Heading { text: root.edit-index == -2 ? "Новое правило" : "Изменить правило"; height: 24px; }
+                                Choice { model: root.conditions; current-index <=> root.rule-kind; }
+                                Entry { value <=> root.rule-value; hint: root.rule-kind == 3 ? "app.exe" : root.rule-kind == 4 ? "Путь к приложению" : root.rule-kind == 5 ? "192.0.2.0/24" : "example.org"; }
+                                Small { text: "Направить через"; height: 20px; }
+                                Choice { model: root.destinations; current-index <=> root.rule-dest; }
+                                if root.edit-index >= 0: HorizontalLayout { height: 36px; spacing: 8px;
+                                    Btn {caption: "Выше"; enabled: root.edit-index>0 && !root.busy; clicked => {root.rule-action("up",root.edit-index);} }
+                                    Btn {caption: "Ниже"; enabled: !root.busy && root.edit-index + 1 < root.personal-count; clicked => {root.rule-action("down",root.edit-index);} }
+                                }
+                                Rectangle { vertical-stretch: 1; }
+                                if root.edit-index >= 0: Btn {caption: root.deleting ? "Подтвердить удаление" : "Удалить"; enabled: !root.busy;
+                                    clicked => {if root.deleting {root.rule-action("remove",root.edit-index);} else {root.deleting=true;}} }
+                                HorizontalLayout { height: 36px; spacing: 8px;
+                                    Btn {caption: "Отмена"; clicked => {root.edit-index=-1;} }
+                                    Btn {caption: "Сохранить"; primary:true; enabled: root.rule-value != "" && root.rule-dest >= 0 && !root.busy;
+                                        clicked => {root.rule-action("save",root.edit-index);} }
+                                }
+                            }
+                        }
+                    }
+                    Small {height: 20px; text: root.rule-profile != root.active ? "Изменения сохранятся только в этом конфиге. Активное подключение останется прежним." : root.provider ? "Правила подписки доступны для просмотра." : root.ready && root.mode != "Правила" ? "Чтобы условия работали, выберите режим «Правила» на главной." : root.edit-index != -1 ? "Сохраните изменения или нажмите «Отмена», чтобы вернуться к списку." : "Выключенные правила сохраняются на месте. Ваши правила проверяются первыми."; }
+                }
+                if root.page == 5: VerticalLayout {padding: 20px; spacing: 14px;
+                    HorizontalLayout { height: 36px; spacing: 8px;
+                        Heading {text: "Монитор"; }
+                        Btn { width: 130px; caption: "Соединения"; chosen: !root.journal; clicked => {root.journal=false;} }
+                        Btn { width: 106px; caption: "Журнал"; chosen: root.journal; clicked => {root.journal=true;} }
+                        Btn { width: 116px; caption: root.paused ? "Продолжить" : "Пауза"; clicked => {root.paused=!root.paused;} }
+                    }
+                    if !root.journal: Entry {hint: "Поиск по приложению"; value <=> root.app-filter;}
+                    Rectangle { background: Ink.surface; border-radius: 20px; clip: true;
+                        if root.journal: ListView {for event in root.events: Rectangle {height: 46px;
+                            Label {x: 16px; width: parent.width - 32px; text: event; font-size: 14px;}
+                            Line {y: parent.height - 1px;}
+                        }}
+                        if !root.journal: ListView {for app in root.apps: Rectangle {height: 58px;
+                            HorizontalLayout {padding-left: 16px; padding-right: 16px; spacing: 12px;
+                                VerticalLayout {padding-top: 7px; padding-bottom: 7px;
+                                    Label {text: app.title; font-weight: 600;}
+                                    Small {text: "Соединения   ·   " + app.count;}
+                                }
+                                Label {width: 122px; text: "↓  " + app.down; color: Ink.signal; horizontal-alignment: right;}
+                                Label {width: 122px; text: "↑  " + app.up; color: Ink.muted; horizontal-alignment: right;}
+                            }
+                            Line {y: parent.height - 1px;}
+                        }}
+                        if root.journal ? root.events.length == 0 : root.apps.length == 0: Small {
+                            horizontal-alignment: center;
+                            text: root.journal ? "Нет событий" : !root.ready ? "Ядро остановлено" : root.app-filter != "" ? "Нет совпадений" : "Нет активных соединений";
+                        }
+                    }
+                    Small {height: 20px; text: root.journal ? "Последние 100 событий демона. Журнал хранится только в памяти." : "Трафик активных соединений через ядро. Пауза останавливает только обновление списка.";}
+                }
+                if root.page == 3: VerticalLayout {padding:20px;spacing:root.changing-tab ? 23px : 16px;
+                    animate spacing {duration:root.changing-tab ? 0ms : Ink.smooth;easing:ease-out;}
+                    HorizontalLayout {height:36px;spacing:6px;
+                        for item[i] in ["Подключение","Автозапуск","Вид и звук","Ядро"]: Btn {
+                            caption:item;chosen:root.settings-tab == i;clicked => {root.settings-tab=i;root.confirm-remove=false;}
+                        }
+                    }
+                    if root.settings-tab == 0: VerticalLayout {spacing:12px;
+                        Heading {height:32px;text:"Подключение";}
+                        Rectangle {height:195px;border-radius:20px;background:Ink.surface;
+                         VerticalLayout {padding:16px;spacing:10px;
+                            HorizontalLayout { height: 36px; spacing: 6px;
+                            Label { text: "Кнопка на главной"; }
+                            Btn { width: 106px; caption: "TUN"; chosen: root.prefer-tun; enabled: root.service && !root.connected && !root.busy;
+                                clicked => {root.method(true);} }
+                            Btn { width: 176px; caption: "Системный прокси"; chosen: !root.prefer-tun; enabled: !root.connected && !root.busy;
+                                clicked => {root.method(false);} }
+                        }
+                        Small {height:20px;text:root.connected ? "Для смены режима сначала отключитесь." : "TUN работает для всей системы. Прокси подходит для браузеров.";}
+                            Line {}
+                            HorizontalLayout {height: 36px; spacing: 8px;
+                                    Label { text: "Режим TUN"; }
+                                    Btn { width: 150px; chosen: root.tun; caption: root.tun ? "Отключить" : "Включить";
+                                        enabled: root.service && root.online && !root.busy && (root.tun || (!root.proxy && !root.other && root.active != "direct"));
+                                        clicked => {root.confirm-remove=false;root.act("tun",root.tun ? "off" : "on","");} }
+                                }
+                                HorizontalLayout { height: 36px;
+                            Label { text: "Системный прокси Windows"; }
+                            Btn { width: 150px; enabled: !root.busy && !root.other && !root.tun && ((root.ready && root.active != "direct") || root.proxy);
+                                caption: root.proxy ? "Выключить" : "Включить";
+                                clicked => {root.act("proxy",root.proxy ? "off" : "on","");} }
+                        }
+
+                         }
+                        }Rectangle {height:122px;border-radius:20px;background:Ink.surface;
+                         VerticalLayout {padding:16px;spacing:10px;
+                            HorizontalLayout {height: 36px; spacing: 8px;
+                                    Label {text: root.service ? "Служба Windows   ·   Работает" : root.installed ? "Служба остановлена" : "Служба Windows";}
+                                    if root.installed && !root.service: Btn {width: 112px; caption:"Запустить"; enabled: !root.busy; clicked => {root.act("service","start","");}}
+                                    Btn {width: 150px; primary: !root.installed; enabled: !root.busy && !root.tun && !root.boot-tun;
+                                        caption: !root.installed ? "Установить" : root.confirm-remove ? "Подтвердить" : "Удалить";
+                                        clicked => {if root.installed && !root.confirm-remove {root.confirm-remove=true;} else {root.act("service",root.installed ? "remove" : "install","");root.confirm-remove=false;}} }
+                                }
+                                Small { height: 42px; wrap: word-wrap;
+                            text: root.confirm-remove ? "Подтвердите удаление службы или откройте другую вкладку для отмены." : !root.installed ? "Установка потребует прав администратора один раз. Подключение включается отдельно." : root.boot-tun ? "TUN включится до входа в Windows, даже если отключить его сейчас. Действует для всего ПК." : root.proxy || root.other ? "Сначала отключите системный прокси." : root.active == "direct" ? "Сначала выберите конфиг." : root.tun ? "Ранний запуск доступен во вкладке «Автозапуск»." : "Включите TUN, чтобы сохранить текущий конфиг для запуска до входа в Windows."; }
+
+                         }
+                        }
+                        Rectangle {vertical-stretch:1;}
+                    }
+                    if root.settings-tab == 1: VerticalLayout {spacing:12px;
+                        Heading {height:32px;text:"Запуск вместе с Windows";}
+                        Rectangle {height:120px;border-radius:20px;background:Ink.surface;
+                         VerticalLayout {padding:16px;spacing:10px;
+                            HorizontalLayout {height: 36px; spacing: 8px;
+                                    Label { text: "TUN при загрузке Windows"; }
+                                    Btn { width: 150px; chosen: root.boot-tun; caption: root.boot-tun ? "Включено" : "Выключено";
+                                        enabled: root.service && !root.busy && (root.boot-tun || (root.tun && root.ready));
+                                        clicked => {root.act("boot",root.boot-tun ? "off" : "on","");} }
+                                }Small {height:42px;wrap:word-wrap;text:root.boot-tun ? "Служба подключит весь ПК до входа в систему. Отключение на главной не отменяет автозапуск." : !root.service ? "Установите и запустите службу в разделе «Подключение»." : "Подключитесь через TUN, затем включите этот параметр для раннего запуска.";}
+                         }
+                        }Rectangle {height:188px;border-radius:20px;background:Ink.surface;
+                         VerticalLayout {padding:16px;spacing:10px;
+                            HorizontalLayout { height: 36px; spacing: 6px;
+                        Label { text: "При входе в Windows"; }
+                        for choice[i] in ["Выкл.", "В трей", "С прокси"]: Btn {
+                            width: i == 0 ? 80px : 126px; caption: choice; chosen: root.login-mode == i;
+                            enabled: !root.saving-login && (i != 2 || (root.active != "direct" && !root.boot-tun && !root.tun));
+                            clicked => {if root.login-mode != i {root.login(i);}}
+                        }
+                    }
+                    Small {height: 42px; wrap:word-wrap; text: root.saving-login ? "Планировщик Windows…" : root.login-note != "" ? root.login-note : "Тихий запуск без окна. При закрытии окна приложение остаётся в трее."; }
+                    Line {}
+                        Small {height:44px;wrap:word-wrap;text:root.boot-tun ? "Для значка в трее выберите «В трей». Служба TUN запускается независимо." : "«В трей» запускает ядро без смены системного прокси. «С прокси» также меняет настройки Windows.";}
+                         }
+                        }
+                        Rectangle {vertical-stretch:1;}
+                    }
+                    if root.settings-tab == 2: VerticalLayout {spacing:12px;
+                        Heading {height:32px;text:"Вид и звук";}
+                        Rectangle {height:204px;border-radius:20px;background:Ink.surface;
+                         VerticalLayout {padding:16px;spacing:10px;
+                            HorizontalLayout { spacing: 6px; height: 42px;
+                        Label { text: "Оформление"; }
+                        for s[i] in ["Системное","Светлое","Тёмное"]: Btn { y: 3px; width: 112px; caption: s; chosen: root.theme-index == i; clicked => {root.theme(i);} }
+                    }
+                    Line {}
+                        HorizontalLayout {height:48px;spacing:8px;
+                            VerticalLayout {Label {text:"Список серверов";font-weight:600;} Small {text:"Высота строки";}}
+                            for label[i] in ["Обычная","Компактная"]: Btn {width:118px;caption:label;chosen:Ink.compact == (i == 1);clicked => {root.style(Ink.quick,i == 1);}}
+                        }
+                        HorizontalLayout {height:48px;spacing:8px;
+                            VerticalLayout {Label {text:"Анимации";font-weight:600;} Small {text:"Переходы и отклик кнопок";}}
+                            for label[i] in ["Выкл.","Плавные","Быстрые"]: Btn {width:96px;caption:label;chosen:!Ink.motion ? i == 0 : Ink.quick ? i == 2 : i == 1;clicked => {root.style(i == 2,Ink.compact);root.effects(i != 0,Ink.sounds);}}
+                        }
+                         }
+                        }Rectangle {height:82px;border-radius:20px;background:Ink.surface;
+                         VerticalLayout {padding:16px;spacing:10px;
+                            HorizontalLayout {height:48px;spacing:8px;
+                            VerticalLayout {Label {text:"Звуки";font-weight:600;} Small {text:"Нажатия и результат действий";}}
+                            Btn {width:118px;caption:"Проверить";enabled:Ink.sounds;clicked => {Ink.sound(1);}}
+                        Btn {width:118px;chosen:Ink.sounds;caption:Ink.sounds ? "Включены" : "Выключены";clicked => {root.effects(Ink.motion,!Ink.sounds);}}
+                        }
+                         }
+                        }
+                        Rectangle {vertical-stretch:1;}
+                    }
+                    if root.settings-tab == 3: VerticalLayout {spacing:12px;
+                        Heading {height:32px;text:"Управление ядром";}
+                        Rectangle {height:120px;border-radius:20px;background:Ink.surface;
+                         VerticalLayout {padding:16px;spacing:10px;
+                            HorizontalLayout { height: 38px;
+                        Label { text: "Перезапуск прервёт соединения"; }
+                        Btn { y: 2px; width: 150px; caption: "Перезапустить"; enabled: root.ready && !root.busy; clicked => {root.act("restart","","");} }
+                    }
+                    HorizontalLayout { height: 38px;
+                        Label { text: root.tun ? "Ядро TUN" : "Локальное ядро"; }
+                        Btn { width: 150px; caption: root.ready ? "Остановить" : "Запустить";
+                            enabled: !root.busy && root.online; clicked => {root.act(root.ready ? "stop" : "start","","");} }
+                    }
+
+                         }
+                        }Rectangle {height:104px;border-radius:20px;background:Ink.surface;
+                         VerticalLayout {padding:16px;spacing:10px;
+                            Pair {title:"Локальный прокси";value:"127.0.0.1:17890   ·   HTTP / SOCKS5";}
+                        Small {height:40px;wrap:word-wrap;text:"Адрес для программ с ручной настройкой прокси. Для подключения выберите конфиг и запустите ядро.";}
+                         }
+                        }
+                        Rectangle {vertical-stretch:1;}
+                    }
+                }
+            }
+            }
+            Line {}
+            Rectangle { background: Ink.side; height: 36px;
+                Rectangle { x: 22px; width: 8px; height: 8px; border-radius: 4px; background: root.failure ? Ink.alert : root.connected && root.ready ? Ink.accent : Ink.muted; }
+                Small { x: 40px; width: parent.width - 60px; color: root.failure ? Ink.alert : Ink.muted;
+                    text: root.busy ? "Выполняется…" : root.note != "" ? root.note : !root.online ? "Нет связи с демоном" : root.tun ? (root.ready ? "TUN   ·   " + root.mode : "Ожидание ядра TUN") : root.other ? "В Windows включён другой прокси" : root.proxy ? "Системный прокси   ·   " + root.mode : root.ready ? "Ядро готово   ·   Системный прокси выключен" : "Ядро остановлено   ·   Доступны сохранённые конфиги"; }
+            }
+        }
+    }
+
+    if root.page == 2 && root.menu-name != "": Rectangle {y:42px;height:parent.height - 42px;
+        background: #0008;
+        TouchArea {clicked => {root.menu-name="";}}
+        Reveal { y: (parent.height - self.height)/2 + self.offset; width: 350px; height: root.menu-local ? 202px : 252px; border-radius: 22px; background: Ink.surface;
+            TouchArea {}
+            VerticalLayout {padding: 20px; spacing: 10px;
+                HorizontalLayout { height: 36px;
+                    Heading {text: root.menu-name;}
+                    Btn {width: 80px; caption: "Закрыть"; clicked => {root.menu-name="";}}
+                }
+                Small {height: 20px; text: root.active == root.menu-name ? "Активный конфиг" : "Правила можно изменить без подключения";}
+                Btn {caption: "Редактировать правила"; primary:true; clicked => {root.open-rules(root.menu-name);root.menu-name="";}}
+                if !root.menu-local: Btn {caption: "Автообновление и HWID"; clicked => {root.sub-edit=root.menu-name;root.menu-name="";}}
+                Btn {caption: root.menu-name == root.active ? "Открыть серверы" : "Выбрать и открыть серверы"; clicked => {root.act("use",root.menu-name,"");root.menu-name="";}}
+            }
+        }
+    }
+    if root.page == 2 && root.sub-edit != "": Rectangle {
+        height: parent.height - 78px; y: 42px;
+        background: #0008;
+        TouchArea { enabled: !root.busy; clicked => {root.sub-edit="";} }
+        Reveal { y: (parent.height - self.height)/2 + self.offset; width: 448px; height: 302px; border-radius: 26px; background: Ink.surface;
+            TouchArea {}
+            VerticalLayout { padding: 22px; spacing: 12px;
+                Heading { text: root.sub-edit; height: 22px; }
+                Small { text: root.last-update == 0 ? "Нет данных об обновлении" : "Обновлено " + root.age(root.now-minutes - root.last-update) + (root.next-update > 0 && root.interval == root.saved-interval ? "   ·   Следующее " + root.remaining(root.next-update - root.now-minutes) : ""); height: 18px; }
+                Line {}
+                HorizontalLayout { height: 36px;
+                    Label { text: "Автообновление"; }
+                    Choice { width: 152px; model: root.intervals; current-index <=> root.interval; }
+                }
+                HorizontalLayout {height: 36px;
+                    Label { text: "Передавать HWID"; }
+                    Btn { width: 152px; chosen: root.send-id; caption: root.send-id ? "Включено" : "Выключено";
+                        enabled: !root.busy; clicked => {root.send-id=!root.send-id;} }
+                }
+                Small {height: 38px; wrap: word-wrap; text: "При включении провайдер получит хеш идентификатора устройства и версию Windows при следующем обновлении."; }
+                HorizontalLayout {height: 36px; spacing: 12px;
+                    Rectangle {horizontal-stretch:1;}
+                    Btn {width: 96px; caption: "Отмена"; enabled: !root.busy; clicked => { root.sub-edit=""; } }
+                    Btn {width: 124px; caption: "Сохранить"; primary: true; enabled: !root.busy;
+                        clicked => {root.configure(root.sub-edit,root.interval,root.send-id);} }
+                }
+            }
+        }
+    }
+    if root.picking: Rectangle {
+        TouchArea { clicked => { root.picking = false; } }
+        Reveal { x: (root.expanded ? 174px : 64px) + (root.page == 1 ? 125px : 23px); y: 114px - self.offset;
+            width: 299px; height: 66px + 54px * min(6,root.profiles.length); border-radius: 20px;
+            background: Ink.raised; border-color: Ink.line; border-width: 1px;
+            drop-shadow-blur: 18px; drop-shadow-color: #0005; drop-shadow-offset-y: 6px;
+            VerticalLayout {padding: 8px; spacing: 4px;
+                ListView { for config in root.profiles: Rectangle { height: 54px; border-radius: 14px;
+                    background: config.active ? Ink.pick : pick.has-hover ? Ink.hover : transparent;
+                    HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 10px;
+                        Label { text: config.name; font-weight: 600; }
+                        Small { text: config.active ? "✓  Выбран" : "Выбрать"; width: 78px; color: Ink.accent; horizontal-alignment: right; }
+                    }
+                    pick := TouchArea { enabled: !root.busy && root.online; mouse-cursor: pointer; clicked => {root.picking=false; if !config.active {root.act("use",config.name,"");}} } }
+                }
+                Btn {caption: "Все конфиги  →"; clicked => {root.picking=false; root.page=2;} }
+            }
+        }
+    }
+    if Ink.tooltip != "" && !root.expanded: Rectangle {
+        x: 62px; y: Ink.tip-y + 6px; width: 112px; height: 32px;
+        background: Ink.fg; border-radius: 7px;
+        Small { text: Ink.tooltip; color: Ink.bg; horizontal-alignment: center; }
+    }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "ui"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+default-run = "astraclash"
+
+[[bin]]
+name = "astraclash"
+path = "src/main.rs"
+
+[[bin]]
+name = "astraclash-tray"
+path = "src/tray.rs"
+
+[dependencies]
+arboard = {version="3.7", default-features=false}
+daemon = { path = "../daemon" }
+anyhow = "1"
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "unstable-winit-030", "renderer-software", "renderer-femtovg", "compat-1-2"] }
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse","Win32_Media_Audio","Win32_UI_Shell","Win32_UI_WindowsAndMessaging","Win32_System_LibraryLoader","Win32_System_Registry","Win32_System_Threading","Win32_Graphics_Gdi","Win32_Security"] }

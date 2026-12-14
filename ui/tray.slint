@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-only
+component Action inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <color> normal:transparent;
+    in property <color> ink;
+    in property <color> highlight;
+    in property <bool> enabled:true;
+    in property <bool> motion:true;
+    callback clicked;
+    height: 42px; border-radius: 21px;
+    background: hit.pressed ? highlight.darker(8%) : hit.has-hover || key.has-focus ? highlight : normal;
+    animate background {duration: motion ? 130ms : 0ms;}
+    opacity: enabled ? 1 : 0.48;
+    accessible-role:button;accessible-label:label;
+    Path {x:15px;y:12px;width:18px;height:18px;viewbox-width:24;viewbox-height:24;commands:root.icon;stroke:root.ink;stroke-width:1.9px;}
+    Text {x:46px;width:parent.width - 54px;text:root.label;color:root.ink;font-size:14px;font-weight:600;vertical-alignment:center;}
+    key := FocusScope {enabled:root.enabled;key-pressed(e)=>{if e.text == Key.Return || e.text == " " {root.clicked();return accept;}return reject;}}
+    hit := TouchArea {mouse-cursor:pointer;enabled:root.enabled;clicked=>{root.clicked();}}
+}
+export component TrayPanel inherits Window {
+    title:"AstraClash Tray";no-frame:true;always-on-top:true;
+    width:298px;height:294px;background:transparent;default-font-family:"Segoe UI";
+    in property <bool> dark:true;
+    in property <bool> motion:true;
+    in property <bool> connected;
+    in property <bool> ready;
+    in property <bool> available;
+    in property <string> profile:"AstraClash";
+    in property <string> status:"Проверка…";
+    in property <string> power:"Подключить";
+    in property <bool> checked;
+    callback action(string);
+    private property <color> ink:dark ? #e8edf0 : #142921;
+    private property <color> soft:dark ? #293831 : #dcebe5;
+    private property <color> accent:dark ? #92e4c6 : #126951;
+    Rectangle {
+        background:root.dark ? #181f1d : #f4faf7;
+        border-width:1px;border-color:root.dark ? #37463f : #cbded6;border-radius:26px;
+        VerticalLayout {padding:12px;spacing:6px;
+            Rectangle {height:68px;border-radius:18px;background:root.soft;
+                Rectangle {x:12px;width:38px;height:38px;border-radius:19px;background:root.accent;
+                    Path {width:23px;height:21px;viewbox-width:24;viewbox-height:22;
+                        commands:"M11 1H18L7 16H16L19 10L24 16L20 21H4L0 15Z";fill:root.dark ? #142921 : #ffffff;}
+                }
+                VerticalLayout {x:62px;width:parent.width - 76px;padding-top:12px;padding-bottom:12px;
+                    Text {text:root.profile;overflow:elide;color:root.ink;font-weight:700;font-size:16px;vertical-alignment:center;}
+                    Text {text:root.status;overflow:elide;color:root.connected ? root.accent : root.ink;opacity:0.83;font-size:13px;vertical-alignment:center;}
+                }
+            }
+            Action {label:root.power;icon:"M12 1V12 M6 5 A9 9 0 1 0 18 5";ink:root.dark ? #142921 : #ffffff;highlight:root.accent.brighter(8%);normal:root.accent;enabled:root.available;motion:root.motion;clicked=>{root.action("power");}}
+            Action {label:"Открыть AstraClash";icon:"M3 4H21V20H3Z M3 9H21 M9 9V20";ink:root.ink;highlight:root.soft;motion:root.motion;clicked=>{root.action("open");}}
+            Action {label:root.ready ? "Перезапустить ядро" : "Запустить ядро";icon:"M5 6 A9 9 0 1 1 3 14 M5 1V7H11";ink:root.ink;highlight:root.soft;motion:root.motion;enabled:root.checked;clicked=>{root.action(root.ready ? "restart" : "start");}}
+            Rectangle {height:1px;background:root.soft;}
+            Action {label:"Выйти из AstraClash";icon:"M10 3H4V21H10 M8 12H22 M16 6L22 12L16 18";ink:root.dark ? #ffafa4 : #a7392d;highlight:root.soft;motion:root.motion;clicked=>{root.action("quit");}}
+        }
+    }
+}

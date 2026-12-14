@@ -17,7 +17,10 @@ fn open() {
         let _ = spawn("astraclash.exe", &[]);
     }
 }
-use daemon::desktop;
+use daemon::{
+    desktop,
+    language::{russian, tr},
+};
 use slint::{
     ComponentHandle,
     winit_030::{
@@ -65,8 +68,11 @@ fn run_action(op: String, value: String) {
             unsafe {
                 MessageBoxW(
                     null_mut(),
-                    wide("Команда не выполнена. Проверьте конфиг и состояние службы в настройках.")
-                        .as_ptr(),
+                    wide(tr(
+                        "Command failed. Check your profile and service status in Settings.",
+                        "Команда не выполнена. Проверьте конфиг и состояние службы в настройках.",
+                    ))
+                    .as_ptr(),
                     wide("AstraClash").as_ptr(),
                     MB_ICONWARNING,
                 );
@@ -77,13 +83,13 @@ fn run_action(op: String, value: String) {
 
 fn configure(panel: &TrayPanel, s: Option<desktop::Snapshot>) {
     let mut power = ("open", "");
-    let mut label = "Проверка…";
+    let mut label = tr("Checking…", "Проверка…");
     panel.set_checked(s.is_some());
     panel.set_available(false);
     panel.set_connected(false);
     panel.set_ready(false);
     panel.set_profile("AstraClash".into());
-    panel.set_status("Нет связи с ядром".into());
+    panel.set_status(tr("Core unavailable", "Нет связи с ядром").into());
     if let Some(s) = s {
         let tun = pref("connection") == "tun";
         let connected = s.tun || s.proxy == "on";
@@ -95,35 +101,38 @@ fn configure(panel: &TrayPanel, s: Option<desktop::Snapshot>) {
         }
         panel.set_status(
             if s.starting {
-                "Запуск ядра…"
+                tr("Starting core…", "Запуск ядра…")
             } else if s.tun && !s.ready {
-                "Ожидание ядра TUN"
+                tr("Waiting for TUN core", "Ожидание ядра TUN")
             } else if s.tun {
-                "TUN  ·  Подключено"
+                tr("TUN  ·  Connected", "TUN  ·  Подключено")
             } else if connected {
-                "Системный прокси"
+                tr("System proxy", "Системный прокси")
             } else if s.ready {
-                "Ядро запущено"
+                tr("Core running", "Ядро запущено")
             } else {
-                "Отключено"
+                tr("Disconnected", "Отключено")
             }
             .into(),
         );
         (power, label) = if s.tun {
-            (("tun", "off"), "Отключить TUN")
+            (("tun", "off"), tr("Disconnect TUN", "Отключить TUN"))
         } else if connected {
-            (("proxy", "off"), "Отключить прокси")
+            (("proxy", "off"), tr("Disconnect proxy", "Отключить прокси"))
         } else if s.active == "direct" {
-            (("open", ""), "Выбрать конфиг")
+            (("open", ""), tr("Choose profile", "Выбрать конфиг"))
         } else if s.proxy != "off" {
             panel.set_available(false);
-            (("open", ""), "Другой прокси активен")
+            (
+                ("open", ""),
+                tr("Another proxy is on", "Другой прокси активен"),
+            )
         } else if tun && !s.service {
-            (("open", ""), "Настроить TUN")
+            (("open", ""), tr("Set up TUN", "Настроить TUN"))
         } else if tun {
-            (("tun", "on"), "Подключить TUN")
+            (("tun", "on"), tr("Connect TUN", "Подключить TUN"))
         } else {
-            (("connect", ""), "Подключить прокси")
+            (("connect", ""), tr("Connect proxy", "Подключить прокси"))
         };
     }
     panel.set_power(label.into());
@@ -144,7 +153,7 @@ fn configure(panel: &TrayPanel, s: Option<desktop::Snapshot>) {
 fn prepare_panel() -> Result<TrayPanel, slint::PlatformError> {
     let panel = TrayPanel::new()?;
     configure(&panel, None);
-    panel.set_status("Проверка…".into());
+    panel.set_status(tr("Checking…", "Проверка…").into());
     style_popup(&panel);
     MENU.with(|m| {
         m.replace(Some(panel.clone_strong()));
@@ -187,6 +196,12 @@ fn popup(pos: POINT) {
         g.set(g.get().wrapping_add(1));
         g.get()
     });
+    daemon::language::load();
+    if panel.get_russian() != russian() {
+        panel.set_russian(russian());
+        configure(&panel, None);
+        panel.set_status(tr("Checking…", "Проверка…").into());
+    }
     panel.set_dark(match pref("theme").trim() {
         "light" => false,
         "dark" => true,

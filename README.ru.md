@@ -4,7 +4,7 @@
 
 Нативный клиент для Windows x64 на Rust и Slint. Поддерживает TUN, системный прокси, подписки, выбор серверов и отдельные правила для каждого конфига.
 
-**Проект в бете. Обновления будут редкими и могут прекратиться совсем.** Аудит безопасности не проводился. Сборки не подписаны. Интерфейс приложения на русском языке.
+**Проект в бете. Обновления будут редкими и могут прекратиться совсем.** Аудит безопасности не проводился. Сборки не подписаны. По умолчанию интерфейс на английском. Для перехода на русский выберите **Settings → Look & sound → Language → Русский**.
 
 ## Первый запуск
 
@@ -18,7 +18,7 @@ Portable хранит данные рядом с приложением. Заш�
 
 ## Сборка
 
-Нужны Rust с поддержкой edition 2024, MSVC и Windows SDK. Выполните `cargo build --locked --release --workspace`. Для упаковки распакуйте [ядро v1.19.35](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/mihomo-windows-amd64-v1-v1.19.35.zip) в `target/core` и запустите `./packaging/package.ps1` в PowerShell.
+Нужны Rust с поддержкой edition 2024, MSVC и Windows SDK. Выполните `cargo build --locked --release --workspace`. Для упаковки распакуйте [ядро v1.19.35](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/mihomo-windows-amd64-v1-v1.19.35.zip) в `target/core` и запустите `./packaging/package.ps1` в PowerShell. Скрипт пересоберёт приложение без локальных путей и сохранит обе сборки в `target/sanitized`.
 
 ## Лицензия
 

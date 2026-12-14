@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 use super::{Core, SECOND, actions, profiles, system_proxy};
+use crate::language::{russian, tr};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -70,7 +71,7 @@ pub fn preview(name: &str) -> Result<Preview> {
         .filter_map(|s| s.as_str())
         .map(|s| {
             if s.contains("://") {
-                "Скрыто".into()
+                tr("Hidden", "Скрыто").into()
             } else {
                 s.chars().take(360).collect()
             }
@@ -78,7 +79,11 @@ pub fn preview(name: &str) -> Result<Preview> {
         .collect();
     let mut summary = vec![];
     if let Some(bytes) = usage.remaining {
-        summary.push(format!("Осталось {:.2} ГБ", bytes as f64 / 1073741824.0));
+        summary.push(if russian() {
+            format!("Осталось {:.2} ГБ", bytes as f64 / 1073741824.0)
+        } else {
+            format!("{:.2} GB left", bytes as f64 / 1073741824.0)
+        });
     }
     if let Some(when) = usage.expires {
         let now = std::time::SystemTime::now()
@@ -86,9 +91,13 @@ pub fn preview(name: &str) -> Result<Preview> {
             .as_secs();
         let days = when.saturating_sub(now).div_ceil(86400);
         summary.push(if days == 0 {
-            "Срок истёк".into()
+            tr("Expired", "Срок истёк").into()
         } else {
-            format!("{days} дн.")
+            if russian() {
+                format!("{days} дн.")
+            } else {
+                format!("{days} d")
+            }
         });
     }
     result.quota = summary.join("   ·   ");

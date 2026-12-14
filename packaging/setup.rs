@@ -26,7 +26,8 @@ const FILES: &[(&str, &[u8])] = files!(
     "astraclashctl.exe",
     "mihomo.exe",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "README.ru.md"
 );
 
 fn extract(path: &Path) -> io::Result<()> {
@@ -42,14 +43,14 @@ fn install() -> io::Result<()> {
     let dir = parent.join("AstraClash");
     if dir.exists() {
         message(
-            "Папка Programs\\AstraClash уже существует. Установка отменена, файлы не изменены.",
+            "Programs\\AstraClash already exists. Installation canceled. No files were changed.",
             48,
         );
         return Ok(());
     }
     if message(
         &format!(
-            "Установить AstraClash для текущего пользователя?\n\n{}\n\nБудут созданы ярлыки на рабочем столе и в меню «Пуск». Служба TUN и автозапуск настраиваются отдельно.",
+            "Install AstraClash for the current user?\n\n{}\n\nShortcuts will be added to your desktop and Start menu. Configure TUN and startup separately.",
             dir.display()
         ),
         0x24,
@@ -87,13 +88,13 @@ fn install() -> io::Result<()> {
     .status();
     if status.is_ok_and(|s| s.success()) {
         message(
-            "AstraClash установлен. Перед запуском закройте предыдущую версию.",
+            "AstraClash is installed. Close any previous version before starting.",
             64,
         );
     } else {
         message(
             &format!(
-                "Не удалось создать ярлыки. Запустите {}",
+                "Could not create shortcuts. Run {}",
                 dir.join("astraclash.exe").display()
             ),
             48,
@@ -110,7 +111,7 @@ fn main() {
         return;
     }
     if let Err(e) = install() {
-        message(&format!("Ошибка установки: {e}"), 16);
+        message(&format!("Installation failed: {e}"), 16);
         std::process::exit(1);
     }
 }

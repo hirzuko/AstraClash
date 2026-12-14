@@ -2,6 +2,8 @@
 import { ListView, ScrollView } from "std-widgets.slint";
 
 export global Ink {
+    in-out property <bool> russian;
+    public pure function t(en:string,ru:string)->string {return russian ? ru : en;}
     in-out property <bool> motion: true;
     in-out property <bool> sounds: true;
     in-out property <bool> compact;
@@ -114,7 +116,7 @@ component Choice inherits Rectangle {
     height: 34px; border-radius: 16px;
     background: show-list.has-hover ? Ink.hover : Ink.raised;
     Label { x: 14px; width: parent.width - 44px; font-size: 14px;
-        text: root.current-index < 0 ? "Выберите направление" : root.model[root.current-index]; }
+        text: root.current-index < 0 ? Ink.t("Choose destination","Выберите направление") : root.model[root.current-index]; }
     Path {x: parent.width - 24px; y: 14px; width: 10px; height: 5px;
         commands: "M1 1L6 6L11 1"; stroke: Ink.muted; stroke-width: 1.6px; }
     show-list := TouchArea {mouse-cursor:pointer; clicked => { Ink.sound(0); choices.show(); }}
@@ -218,12 +220,12 @@ export component App inherits Window {
     property <bool> connected: root.proxy || root.tun;
     callback method(bool);
     in property <bool> other;
-    in property <string> status: "Проверка…";
+    in property <string> status: Ink.t("Checking…","Проверка…");
     in property <string> active: "—";
     in property <string> mode: "—";
     in property <string> node: "—";
-    in property <string> down: "0 Б/с";
-    in property <string> up: "0 Б/с";
+    in property <string> down: Ink.t("0 B/s","0 Б/с");
+    in property <string> up: Ink.t("0 B/s","0 Б/с");
     in property <string> note;
     in property <bool> failure;
     in property <[Sample]> history;
@@ -270,6 +272,7 @@ export component App inherits Window {
     Timer { interval: 32ms; running: root.group-change; triggered => { root.group-change=false; } }
     changed group => {root.group-change=Ink.motion;}
     callback style(bool,bool);
+    callback language(bool);
     in-out property <int> settings-tab;
     private property <bool> changing-tab;
     changed settings-tab => {root.changing-tab=Ink.motion;}
@@ -301,13 +304,13 @@ export component App inherits Window {
     in-out property <int> saved-interval;
     in-out property <int> next-update;
     pure function remaining(minutes:int)->string {
-        return minutes <= 0 ? "по расписанию" : minutes < 60 ? "через " + minutes + " мин" :
-            "через " + Math.floor(minutes / 60) + " ч" + (Math.mod(minutes,60) == 0 ? "" : " " + Math.mod(minutes,60) + " мин");
+        return minutes <= 0 ? Ink.t("as scheduled","по расписанию") : minutes < 60 ? Ink.t("in ","через ") + minutes + Ink.t(" min"," мин") :
+            Ink.t("in ","через ") + Math.floor(minutes / 60) + Ink.t(" h"," ч") + (Math.mod(minutes,60) == 0 ? "" : " " + Math.mod(minutes,60) + Ink.t(" min"," мин"));
     }
-    private property <[string]> intervals: ["Вручную","1 час","3 часа","6 часов","12 часов","24 часа","2 дня","3 дня","7 дней"];
+    private property <[string]> intervals: [Ink.t("Manual","Вручную"),Ink.t("1 hour","1 час"),Ink.t("3 hours","3 часа"),Ink.t("6 hours","6 часов"),Ink.t("12 hours","12 часов"),Ink.t("24 hours","24 часа"),Ink.t("2 days","2 дня"),Ink.t("3 days","3 дня"),Ink.t("7 days","7 дней")];
     pure function age(minutes:int)->string {
-        return minutes <= 0 ? "только что" : minutes < 60 ? minutes + " мин назад" :
-            minutes < 1440 ? Math.floor(minutes / 60) + " ч назад" : Math.floor(minutes / 1440) + " дн назад";
+        return minutes <= 0 ? Ink.t("just now","только что") : minutes < 60 ? minutes + Ink.t(" min ago"," мин назад") :
+            minutes < 1440 ? Math.floor(minutes / 60) + Ink.t(" h ago"," ч назад") : Math.floor(minutes / 1440) + Ink.t(" d ago"," дн назад");
     }
     in property <int> theme-index; callback theme(int);
     in-out property <bool> picking: false;
@@ -327,25 +330,25 @@ export component App inherits Window {
             moved => {if self.pressed && (abs(self.mouse-x - self.pressed-x)>3px || abs(self.mouse-y - self.pressed-y)>3px) {root.window-action("move");}}
         }
         HorizontalLayout {width:136px;x:parent.width - self.width - 6px;y:5px;height:32px;spacing:2px;
-            CaptionButton {label:"Свернуть";shape:"M3 10H17";clicked=>{root.minimized=true;}}
-            CaptionButton {label:root.maximized ? "Восстановить" : "Развернуть";
+            CaptionButton {label:Ink.t("Minimize","Свернуть");shape:"M3 10H17";clicked=>{root.minimized=true;}}
+            CaptionButton {label:root.maximized ? Ink.t("Restore","Восстановить") : Ink.t("Maximize","Развернуть");
                 shape:root.maximized ? "M3 7H13V17H3Z M7 7V3H17V13H13" : "M4 4H16V16H4Z"; clicked=>{root.maximized=!root.maximized;}}
-            CaptionButton {label:"Закрыть окно";close:true;shape:"M4 4L16 16M16 4L4 16";clicked=>{root.window-action("close");}}
+            CaptionButton {label:Ink.t("Close window","Закрыть окно");close:true;shape:"M4 4L16 16M16 4L4 16";clicked=>{root.window-action("close");}}
         }
     }
     HorizontalLayout { y:42px;height:parent.height - 42px;
         Rectangle { width: root.expanded ? 174px : 64px; background: Ink.side;
             animate width { duration: Ink.smooth; easing: ease-in-out; }
             VerticalLayout { padding: 10px; spacing: 6px;
-                Nav { caption: "Обзор"; shape: "M3 10L12 3l9 7v11h-7v-7h-4v7H3Z"; selected: root.page == 0; clicked => {root.filter = ""; root.page = 0;} }
-                Nav { caption: "Конфиги"; shape: "M2 6h8l2 3h10v11H2Z M3 5V3h8l2 3h7v3"; selected: root.page == 2; clicked => {root.page = 2;} }
-                Nav { caption: "Серверы"; shape: "M3 3 L21 3 L21 10 L3 10 Z M3 14 L21 14 L21 21 L3 21 Z M6 6.5 L10 6.5 M6 17.5 L10 17.5"; selected: root.page == 1; clicked => {root.filter = ""; root.page = 1;} }
-                Nav { caption: "Монитор"; shape: "M2 12H7L10 4L14 20L17 12H22"; selected: root.page == 5; clicked => {root.page = 5;} }
-                Nav { caption: "Правила"; shape: "M3 5H21M3 12H21M3 19H21 M7 2V8M16 9V15M10 16V22"; selected: root.page == 4; clicked => {root.open-rules("");} }
+                Nav { caption: Ink.t("Overview","Обзор"); shape: "M3 10L12 3l9 7v11h-7v-7h-4v7H3Z"; selected: root.page == 0; clicked => {root.filter = ""; root.page = 0;} }
+                Nav { caption: Ink.t("Profiles","Конфиги"); shape: "M2 6h8l2 3h10v11H2Z M3 5V3h8l2 3h7v3"; selected: root.page == 2; clicked => {root.page = 2;} }
+                Nav { caption: Ink.t("Servers","Серверы"); shape: "M3 3 L21 3 L21 10 L3 10 Z M3 14 L21 14 L21 21 L3 21 Z M6 6.5 L10 6.5 M6 17.5 L10 17.5"; selected: root.page == 1; clicked => {root.filter = ""; root.page = 1;} }
+                Nav { caption: Ink.t("Monitor","Монитор"); shape: "M2 12H7L10 4L14 20L17 12H22"; selected: root.page == 5; clicked => {root.page = 5;} }
+                Nav { caption: Ink.t("Rules","Правила"); shape: "M3 5H21M3 12H21M3 19H21 M7 2V8M16 9V15M10 16V22"; selected: root.page == 4; clicked => {root.open-rules("");} }
                 Rectangle { vertical-stretch: 1; }
-                Nav { caption: "Настройки"; shape: "M3 7 H7 M12 7 H21 M7 4 H12 V10 H7 Z M3 17 H13 M18 17 H21 M13 14 H18 V20 H13 Z"; selected: root.page == 3; clicked => {root.page = 3;} }
+                Nav { caption: Ink.t("Settings","Настройки"); shape: "M3 7 H7 M12 7 H21 M7 4 H12 V10 H7 Z M3 17 H13 M18 17 H21 M13 14 H18 V20 H13 Z"; selected: root.page == 3; clicked => {root.page = 3;} }
                 Line {}
-                Nav { caption: root.expanded ? "Свернуть" : "Развернуть"; shape: "M3 4h18v16H3Z M9 4v16"; clicked => {root.expanded = !root.expanded;} }
+                Nav { caption: root.expanded ? Ink.t("Collapse","Свернуть") : Ink.t("Expand","Развернуть"); shape: "M3 4h18v16H3Z M9 4v16"; clicked => {root.expanded = !root.expanded;} }
             }
         }
         Rectangle { width: 1px; background: Ink.line; }
@@ -355,10 +358,10 @@ export component App inherits Window {
                 animate y { duration: root.arriving ? 0ms : Ink.smooth; easing: ease-out; }
                 if root.page == 1: VerticalLayout { padding: 20px; spacing: 14px;
                     HorizontalLayout { height: 44px; spacing: 14px;
-                        Heading { text: "Серверы"; width: 90px; }
+                        Heading { text: Ink.t("Servers","Серверы"); width: 90px; }
                         Rectangle { width: 194px; border-radius: 22px; background: profile-switch.has-hover ? Ink.hover : Ink.raised;
                             Path { x: 16px; y: 13px; width: 19px; height: 17px; stroke: Ink.accent; stroke-width: 1.7px; commands: "M2 6h8l2 3h10v11H2Z M3 5V3h8l2 3h7v3"; }
-                            Label { x: 46px; width: parent.width - 80px; text: root.active == "direct" ? "Конфиги" : root.active; font-weight: 600; }
+                            Label { x: 46px; width: parent.width - 80px; text: root.active == "direct" ? Ink.t("Profiles","Конфиги") : root.active; font-weight: 600; }
                             Path { x: parent.width - 28px; y: 19px; width: 10px; height: 5px; stroke: Ink.muted; stroke-width: 1.7px; commands: "M1 1L6 6L11 1"; }
                             profile-switch := TouchArea {mouse-cursor:pointer; clicked => {Ink.sound(0);if root.profiles.length == 0 {root.page=2;} else {root.picking=true;}} }
                         }
@@ -366,23 +369,23 @@ export component App inherits Window {
 
                         Rectangle { width: 164px;
                             Btn { y: 4px; primary: true; enabled: root.scanning || (root.online && !root.busy && (!root.ready || root.nodes.length > 0));
-                                caption: root.scanning ? "Стоп  " + root.scan-progress : root.ready ? (root.favorites-only || root.filter != "" ? "Пинг списка" : "Пинг всех серверов") : "Запустить ядро";
+                                caption: root.scanning ? Ink.t("Stop  ","Стоп  ") + root.scan-progress : root.ready ? (root.favorites-only || root.filter != "" ? Ink.t("Ping list","Пинг списка") : Ink.t("Ping all servers","Пинг всех серверов")) : Ink.t("Start core","Запустить ядро");
                                 clicked => {root.act(root.ready ? "batch" : "start","","");} }
                         }
                     }
                     HorizontalLayout {height: 36px; spacing: 10px;
-                        Entry { hint: "Поиск сервера или протокола"; value <=> root.filter; }
-                        Btn { width: 124px; caption: "Избранное"; chosen: root.favorites-only; clicked => {root.act("favorites","","");} }
-                        Btn { width: 123px; caption: root.sorted ? "По пингу  ↑" : "По порядку"; chosen: root.sorted; clicked => {root.act("sort","","");} }
+                        Entry { hint: Ink.t("Search servers or protocols","Поиск сервера или протокола"); value <=> root.filter; }
+                        Btn { width: 124px; caption: Ink.t("Favorites","Избранное"); chosen: root.favorites-only; clicked => {root.act("favorites","","");} }
+                        Btn { width: 123px; caption: root.sorted ? Ink.t("Latency  ↑","По пингу  ↑") : Ink.t("In order","По порядку"); chosen: root.sorted; clicked => {root.act("sort","","");} }
                     }
                     HorizontalLayout { spacing: 12px;
                         if root.groups.length > 0: VerticalLayout { width: 152px; spacing: 6px;
-                            Small { height: 24px; text: "Группы"; }
+                            Small { height: 24px; text: Ink.t("Groups","Группы"); }
                             ListView { for g in root.groups: Rectangle { height: 44px; Btn { x: g.picked ? 6px : 0px; width:parent.width - 6px; animate x {duration:Ink.smooth; easing:ease-out;} y: 0px; caption: g.title; chosen: g.picked;
                                 enabled: !root.busy; clicked => {root.filter = ""; root.act("group",g.id + "","");} } } }
                         }
                         Rectangle { background: Ink.surface; border-radius: 20px; clip: true;
-                            if root.nodes.length == 0: Small { text: root.favorites-only ? "Нет избранных серверов" : root.filter != "" ? "Нет совпадений" : "В этом профиле нет серверов"; horizontal-alignment: center; }
+                            if root.nodes.length == 0: Small { text: root.favorites-only ? Ink.t("No favorite servers","Нет избранных серверов") : root.filter != "" ? Ink.t("No matches","Нет совпадений") : Ink.t("No servers in this profile","В этом профиле нет серверов"); horizontal-alignment: center; }
                             ListView { x: root.group-change ? 15px : 0px; animate x {duration: root.group-change ? 0ms : Ink.smooth;easing:ease-out;}
                             for n in root.nodes: Rectangle {
                                 height: Ink.compact ? 50px : 64px; animate height, background { duration: Ink.fast; }
@@ -411,8 +414,8 @@ export component App inherits Window {
                                     }
                                     Rectangle { width: 82px;
                                         Rectangle { height: test.pressed ? 26px : test.has-hover ? 36px : 32px; border-radius: 16px; background: test.has-hover ? Ink.hover : n.picked ? Ink.surface : Ink.raised; animate height, background {duration:Ink.fast;} }
-                                        Label { text: root.pending == n.title ? "•••" : n.delay != "" ? n.delay : root.ready ? "Пинг" : "—"; horizontal-alignment: center; font-weight: 600;
-                                            color: n.delay == "Сбой" ? Ink.alert : n.delay != "" || test.has-hover ? Ink.signal : Ink.muted; }
+                                        Label { text: root.pending == n.title ? "•••" : n.delay != "" ? n.delay : root.ready ? Ink.t("Ping","Пинг") : "—"; horizontal-alignment: center; font-weight: 600;
+                                            color: n.delay == Ink.t("Failed","Сбой") ? Ink.alert : n.delay != "" || test.has-hover ? Ink.signal : Ink.muted; }
                                         test := TouchArea { enabled: root.ready && !root.busy && !root.scanning; mouse-cursor: pointer;
                                             clicked => {Ink.sound(0);root.act("ping",root.group + "",n.id + "");} }
                                     }
@@ -426,14 +429,14 @@ export component App inherits Window {
                     HorizontalLayout { height: 44px; spacing: 12px;
                         Rectangle { width: 194px; border-radius: 22px; background: switcher.has-hover ? Ink.hover : Ink.raised;
                             Path { x: 16px; y: 13px; width: 19px; height: 17px; stroke: Ink.accent; stroke-width: 1.7px; commands: "M2 6h8l2 3h10v11H2Z M3 5V3h8l2 3h7v3"; }
-                            Label { x: 46px; width: parent.width - 80px; text: root.active == "direct" ? "Конфиги" : root.active; font-weight: 600; }
+                            Label { x: 46px; width: parent.width - 80px; text: root.active == "direct" ? Ink.t("Profiles","Конфиги") : root.active; font-weight: 600; }
                             Path { x: parent.width - 28px; y: 19px; width: 10px; height: 5px; stroke: Ink.muted; stroke-width: 1.7px; commands: "M1 1L6 6L11 1"; }
                             switcher := TouchArea {mouse-cursor:pointer; clicked => {Ink.sound(0);if root.profiles.length == 0 {root.page=2;} else {root.picking=true;}} }
                         }
                         Rectangle { horizontal-stretch: 1; }
                         Rectangle { width: 336px; border-radius: 22px; background: Ink.surface;
                             HorizontalLayout {padding: 4px;
-                                for title[i] in ["Правила","Глобальный","Напрямую"]: Btn {
+                                for title[i] in [Ink.t("Rules","Правила"),Ink.t("Global","Глобальный"),Ink.t("Direct","Напрямую")]: Btn {
                                     background: self.chosen ? Ink.pick : transparent;
                                     caption: title; enabled: root.ready && !root.busy; chosen: root.mode == title;
                                     clicked => {root.act("mode", i == 0 ? "rule" : i == 1 ? "global" : "direct","");}
@@ -453,7 +456,7 @@ export component App inherits Window {
                         }
                         VerticalLayout { alignment: center; spacing: 12px;
                             Heading { height: 24px; horizontal-alignment: center;
-                                text: !root.online ? root.status : root.tun ? (root.ready ? "TUN включён" : "Запуск TUN…") : root.other ? "Включён другой прокси" : root.proxy ? (root.ready ? "Прокси включён" : "Ядро недоступно") : "Отключено"; }
+                                text: !root.online ? root.status : root.tun ? (root.ready ? Ink.t("TUN is on","TUN включён") : Ink.t("Starting TUN…","Запуск TUN…")) : root.other ? Ink.t("Another proxy is on","Включён другой прокси") : root.proxy ? (root.ready ? Ink.t("Proxy is on","Прокси включён") : Ink.t("Core unavailable","Ядро недоступно")) : Ink.t("Disconnected","Отключено"); }
                             Rectangle { height: 146px;
                                 Rectangle { width: power.has-hover ? 144px : 136px; height: self.width; border-radius: root.connected ? 49px : 68px; animate border-radius {duration: Ink.smooth;}
                                     animate width { duration: Ink.smooth; }
@@ -479,7 +482,7 @@ export component App inherits Window {
                                 }
                             }
                             Label { height: 22px; font-weight: 600; horizontal-alignment: center;
-                                text: root.busy ? "Выполняется…" : root.connected ? "Отключить" : root.active == "direct" ? "Выбрать конфиг" : root.prefer-tun ? "Подключить TUN" : "Подключить прокси"; }
+                                text: root.busy ? Ink.t("Working…","Выполняется…") : root.connected ? Ink.t("Disconnect","Отключить") : root.active == "direct" ? Ink.t("Choose profile","Выбрать конфиг") : root.prefer-tun ? Ink.t("Connect TUN","Подключить TUN") : Ink.t("Connect proxy","Подключить прокси"); }
                         }
                     }
                     HorizontalLayout { height: 82px; spacing: 14px;
@@ -491,8 +494,8 @@ export component App inherits Window {
                                 Path { width: 19px; height: 19px; x: 13px; y: 13px; stroke: Ink.accent; stroke-width: 1.6px; commands: "M12 22 C9 18 4 14 4 9 A8 8 0 1 1 20 9 C20 14 15 18 12 22Z M15 9 A3 3 0 1 0 9 9 A3 3 0 1 0 15 9"; }
                             }
                             VerticalLayout {
-                                Heading { text: root.active == "direct" ? "Выбрать конфиг" : root.ready ? root.node : root.active; }
-                                Small { text: root.active == "direct" ? "Открыть конфиги" : root.ready ? "Выбранный сервер" : "Выбрать сервер"; }
+                                Heading { text: root.active == "direct" ? Ink.t("Choose profile","Выбрать конфиг") : root.ready ? root.node : root.active; }
+                                Small { text: root.active == "direct" ? Ink.t("Open profiles","Открыть конфиги") : root.ready ? Ink.t("Selected server","Выбранный сервер") : Ink.t("Choose server","Выбрать сервер"); }
                             }
                             Rectangle { width: 16px;
                                 Path { width: 7px; height: 14px; y: 16px; stroke: Ink.accent; stroke-width: 2px; commands: "M1 1L8 8L1 15"; }
@@ -520,34 +523,34 @@ export component App inherits Window {
                 }
                 if root.page == 2: VerticalLayout { padding: 20px; spacing: 14px;
                     HorizontalLayout { height: 36px;
-                        Heading { text: "Конфиги   ·   " + root.profiles.length; }
-                        Btn { width: 152px; caption: root.importing ? "Отмена" : "+  Добавить"; primary: !root.importing;
+                        Heading { text: Ink.t("Profiles   ·   ","Конфиги   ·   ") + root.profiles.length; }
+                        Btn { width: 152px; caption: root.importing ? Ink.t("Cancel","Отмена") : Ink.t("+  Add","+  Добавить"); primary: !root.importing;
                             clicked => {root.importing = !root.importing; root.address = "";root.send-id=false;root.interval=4;root.agent="clash.meta";root.profile-name="";} }
                     }
                     if root.importing: Reveal {height: 174px - self.offset;
                         VerticalLayout { spacing: 10px; height: 174px; y: -parent.offset;
                         HorizontalLayout { height: 36px; spacing: 10px;
-                            Entry { hint: "Название"; value <=> root.profile-name; }
+                            Entry { hint: Ink.t("Name","Название"); value <=> root.profile-name; }
                             Entry { hint: "User-Agent"; value <=> root.agent; }
                         }
                         HorizontalLayout { height: 36px; spacing: 10px;
-                            Entry { hint: "HTTPS-подписка или ссылки vless://, ss://, trojan://…"; value <=> root.address; secret: true; }
-                            Btn { width: 138px; caption: "Из буфера"; enabled: !root.busy; clicked => {root.paste();} }
+                            Entry { hint: Ink.t("Subscription URL or vless://, ss://, trojan:// links…","HTTPS-подписка или ссылки vless://, ss://, trojan://…"); value <=> root.address; secret: true; }
+                            Btn { width: 138px; caption: Ink.t("Paste","Из буфера"); enabled: !root.busy; clicked => {root.paste();} }
                         }
                         HorizontalLayout { height: 36px; spacing: 12px;
-                            Label { text: "Автообновление"; width: 140px; }
+                            Label { text: Ink.t("Auto-update","Автообновление"); width: 140px; }
                             Choice { model: root.intervals; current-index <=> root.interval; }
-                            Btn { width: 152px; caption: root.send-id ? "HWID включён" : "HWID выключен"; chosen: root.send-id;
+                            Btn { width: 152px; caption: root.send-id ? Ink.t("HWID on","HWID включён") : Ink.t("HWID off","HWID выключен"); chosen: root.send-id;
                                 clicked => {root.send-id=!root.send-id;} }
                         }
                         HorizontalLayout { height: 36px;
-                            Small { text: root.send-id ? "Подписка получит хеш ID устройства и версию Windows" : "Интервал и HWID применяются только к HTTPS-подпискам"; }
-                            Btn { caption: "Сохранить"; width: 124px; primary: true; enabled: root.profile-name != "" && root.address != "" && !root.busy;
+                            Small { text: root.send-id ? Ink.t("Your provider will receive a device ID hash and Windows version","Подписка получит хеш ID устройства и версию Windows") : Ink.t("Interval and HWID apply only to HTTPS subscriptions","Интервал и HWID применяются только к HTTPS-подпискам"); }
+                            Btn { caption: Ink.t("Save","Сохранить"); width: 124px; primary: true; enabled: root.profile-name != "" && root.address != "" && !root.busy;
                                 clicked => {root.import-profile(root.profile-name,root.agent,root.address,root.interval,root.send-id); root.address = "";} }
                         }
                     }
                     }
-                    if root.profiles.length == 0: Small { height: 20px; text: "Добавьте подписку, чтобы увидеть серверы"; }
+                    if root.profiles.length == 0: Small { height: 20px; text: Ink.t("Add a subscription to see servers","Добавьте подписку, чтобы увидеть серверы"); }
                     ScrollView {
                         content-height: Math.ceil(root.profiles.length/2) * 232px;
                         for p[i] in root.profiles: Rectangle {
@@ -577,7 +580,7 @@ export component App inherits Window {
                                 background: dots.has-hover ? Ink.hover : Ink.raised;
                                 animate background {duration:Ink.fast;}
                                 for j in 3: Rectangle {width:4px; height:4px; border-radius:2px; x:9px + 7px*j; background:Ink.fg;}
-                                dots := TouchArea {mouse-cursor:pointer; enabled:!root.busy; accessible-role:button;accessible-label:"Меню конфига";
+                                dots := TouchArea {mouse-cursor:pointer; enabled:!root.busy; accessible-role:button;accessible-label:Ink.t("Profile menu","Меню конфига");
                                     clicked => {Ink.sound(0);root.menu-name=p.name;root.menu-local=p.local;root.interval=p.interval;root.saved-interval=p.interval;root.send-id=p.hwid;root.last-update=p.updated;root.next-update=p.due;root.importing=false;root.address="";}}
                             }
                             if !p.local: Rectangle { x: 16px; width: parent.width - 32px; y: 118px; height: 36px;
@@ -586,14 +589,14 @@ export component App inherits Window {
                                     Path { width: 16px; height: 16px; y: 10px; stroke: Ink.muted; stroke-width: 1.5px;
                                         commands: "M12 2 A10 10 0 1 1 11.99 2 M12 6V12L16 14"; }
                                     Small { text: root.intervals[p.interval] + (p.hwid ? "   ·   HWID" : ""); }
-                                    Small { text: "Настроить   ›"; color: Ink.accent; width: 96px; horizontal-alignment: right; font-weight: 600; }
+                                    Small { text: Ink.t("Configure   ›","Настроить   ›"); color: Ink.accent; width: 96px; horizontal-alignment: right; font-weight: 600; }
                                 }
                                 opt := TouchArea {mouse-cursor:pointer; enabled: !root.busy;
                                     clicked => { Ink.sound(0);root.importing=false;root.address="";root.sub-edit=p.name;root.interval=p.interval;root.send-id=p.hwid;root.last-update=p.updated;root.saved-interval=p.interval;root.next-update=p.due; } }
                             }
                             HorizontalLayout { y: p.local ? 126px : 166px; height: 36px; x: 18px; width: parent.width - 36px; spacing: 10px;
-                                Btn { caption: p.active ? "Серверы  →" : "Выбрать"; primary: p.active; enabled: !root.busy && root.online; clicked => {root.act("use",p.name,"");} }
-                                if !p.local: Btn { caption: "Обновить"; width: 110px; enabled: !root.busy && root.online;
+                                Btn { caption: p.active ? Ink.t("Servers  →","Серверы  →") : Ink.t("Select","Выбрать"); primary: p.active; enabled: !root.busy && root.online; clicked => {root.act("use",p.name,"");} }
+                                if !p.local: Btn { caption: Ink.t("Update","Обновить"); width: 110px; enabled: !root.busy && root.online;
                                     clicked => {root.act("refresh",p.name,"");} }
                             }
                         }
@@ -601,25 +604,25 @@ export component App inherits Window {
                 }
                 if root.page == 4: VerticalLayout { padding: 18px; spacing: 9px;
                     HorizontalLayout { height: 36px; spacing: 8px;
-                        Btn {caption:"‹   Конфиги"; width:104px; clicked => {root.page=2;}}
-                        Heading { text: root.rule-profile == "direct" ? "Правила" : root.rule-profile; }
-                        Btn { width: 76px; caption: "Мои"; chosen: !root.provider; clicked => {root.edit-index=-1; root.provider = false;} }
-                        Btn { width: 108px; caption: "Подписка"; chosen: root.provider; clicked => {root.edit-index=-1; root.provider = true;} }
-                        Btn { width: 122px; caption: "+   Правило"; primary: true; enabled: root.rule-profile != "direct" && root.online && !root.busy;
+                        Btn {caption:Ink.t("‹   Profiles","‹   Конфиги"); width:104px; clicked => {root.page=2;}}
+                        Heading { text: root.rule-profile == "direct" ? Ink.t("Rules","Правила") : root.rule-profile; }
+                        Btn { width: 76px; caption: Ink.t("Mine","Мои"); chosen: !root.provider; clicked => {root.edit-index=-1; root.provider = false;} }
+                        Btn { width: 108px; caption: Ink.t("Subscription","Подписка"); chosen: root.provider; clicked => {root.edit-index=-1; root.provider = true;} }
+                        Btn { width: 122px; caption: Ink.t("+   Rule","+   Правило"); primary: true; enabled: root.rule-profile != "direct" && root.online && !root.busy;
                             clicked => {root.provider=false;root.rule-action("new",-1);} }
                     }
-                    Entry { hint: "Поиск по приложению, домену или адресу"; value <=> root.rule-filter; }
+                    Entry { hint: Ink.t("Search by app, domain or address","Поиск по приложению, домену или адресу"); value <=> root.rule-filter; }
                     HorizontalLayout { spacing: 12px;
                         Rectangle { background: Ink.surface; border-radius: 18px; clip: true;
                             if root.rules.length == 0: Small { x: 15px; width: parent.width - 30px; wrap: word-wrap; horizontal-alignment: center;
-                                text: root.rule-profile == "direct" ? "Сначала выберите конфиг" : root.rule-filter != "" ? "Нет совпадений" : "Здесь появятся ваши правила"; }
+                                text: root.rule-profile == "direct" ? Ink.t("Select a profile first","Сначала выберите конфиг") : root.rule-filter != "" ? Ink.t("No matches","Нет совпадений") : Ink.t("Your rules will appear here","Здесь появятся ваши правила"); }
                             ListView { for r in root.rules: Rectangle { height: 64px;
                                 background: r.id == root.edit-index && !root.provider ? Ink.pick : edit.has-hover ? Ink.hover : Ink.surface;
                                 animate background { duration: Ink.fast; }
                                 HorizontalLayout { padding-left: 14px; padding-right: root.provider ? 14px : 72px; spacing: 8px;
                                     VerticalLayout { padding-top: 9px; padding-bottom: 9px;
                                         Label { text: r.value; color: r.disabled ? Ink.muted : Ink.fg; font-weight: 600; }
-                                        Small { text: r.disabled ? "Выключено  ·  " + r.kind : r.kind; }
+                                        Small { text: r.disabled ? Ink.t("Off  ·  ","Выключено  ·  ") + r.kind : r.kind; }
                                     }
                                     Small { text: r.target; color: r.disabled ? Ink.muted : Ink.signal; width: 94px; horizontal-alignment: right; }
                                 }
@@ -645,36 +648,36 @@ export component App inherits Window {
                         }
                         if root.edit-index != -1: Reveal { width: 278px - self.offset; border-radius: 18px; background: Ink.surface;
                             VerticalLayout { padding: 14px; spacing: 7px;
-                                Heading { text: root.edit-index == -2 ? "Новое правило" : "Изменить правило"; height: 24px; }
+                                Heading { text: root.edit-index == -2 ? Ink.t("New rule","Новое правило") : Ink.t("Edit rule","Изменить правило"); height: 24px; }
                                 Choice { model: root.conditions; current-index <=> root.rule-kind; }
-                                Entry { value <=> root.rule-value; hint: root.rule-kind == 3 ? "app.exe" : root.rule-kind == 4 ? "Путь к приложению" : root.rule-kind == 5 ? "192.0.2.0/24" : "example.org"; }
-                                Small { text: "Направить через"; height: 20px; }
+                                Entry { value <=> root.rule-value; hint: root.rule-kind == 3 ? "app.exe" : root.rule-kind == 4 ? Ink.t("Application path","Путь к приложению") : root.rule-kind == 5 ? "192.0.2.0/24" : "example.org"; }
+                                Small { text: Ink.t("Route via","Направить через"); height: 20px; }
                                 Choice { model: root.destinations; current-index <=> root.rule-dest; }
                                 if root.edit-index >= 0: HorizontalLayout { height: 36px; spacing: 8px;
-                                    Btn {caption: "Выше"; enabled: root.edit-index>0 && !root.busy; clicked => {root.rule-action("up",root.edit-index);} }
-                                    Btn {caption: "Ниже"; enabled: !root.busy && root.edit-index + 1 < root.personal-count; clicked => {root.rule-action("down",root.edit-index);} }
+                                    Btn {caption: Ink.t("Move up","Выше"); enabled: root.edit-index>0 && !root.busy; clicked => {root.rule-action("up",root.edit-index);} }
+                                    Btn {caption: Ink.t("Move down","Ниже"); enabled: !root.busy && root.edit-index + 1 < root.personal-count; clicked => {root.rule-action("down",root.edit-index);} }
                                 }
                                 Rectangle { vertical-stretch: 1; }
-                                if root.edit-index >= 0: Btn {caption: root.deleting ? "Подтвердить удаление" : "Удалить"; enabled: !root.busy;
+                                if root.edit-index >= 0: Btn {caption: root.deleting ? Ink.t("Confirm deletion","Подтвердить удаление") : Ink.t("Delete","Удалить"); enabled: !root.busy;
                                     clicked => {if root.deleting {root.rule-action("remove",root.edit-index);} else {root.deleting=true;}} }
                                 HorizontalLayout { height: 36px; spacing: 8px;
-                                    Btn {caption: "Отмена"; clicked => {root.edit-index=-1;} }
-                                    Btn {caption: "Сохранить"; primary:true; enabled: root.rule-value != "" && root.rule-dest >= 0 && !root.busy;
+                                    Btn {caption: Ink.t("Cancel","Отмена"); clicked => {root.edit-index=-1;} }
+                                    Btn {caption: Ink.t("Save","Сохранить"); primary:true; enabled: root.rule-value != "" && root.rule-dest >= 0 && !root.busy;
                                         clicked => {root.rule-action("save",root.edit-index);} }
                                 }
                             }
                         }
                     }
-                    Small {height: 20px; text: root.rule-profile != root.active ? "Изменения сохранятся только в этом конфиге. Активное подключение останется прежним." : root.provider ? "Правила подписки доступны для просмотра." : root.ready && root.mode != "Правила" ? "Чтобы условия работали, выберите режим «Правила» на главной." : root.edit-index != -1 ? "Сохраните изменения или нажмите «Отмена», чтобы вернуться к списку." : "Выключенные правила сохраняются на месте. Ваши правила проверяются первыми."; }
+                    Small {height: 20px; text: root.rule-profile != root.active ? Ink.t("Changes apply only to this profile. Your active connection stays unchanged.","Изменения сохранятся только в этом конфиге. Активное подключение останется прежним.") : root.provider ? Ink.t("Subscription rules are read-only.","Правила подписки доступны для просмотра.") : root.ready && root.mode != Ink.t("Rules","Правила") ? Ink.t("Select Rules on the Overview page to use these conditions.","Чтобы условия работали, выберите режим «Правила» на главной.") : root.edit-index != -1 ? Ink.t("Save your changes or click Cancel to return to the list.","Сохраните изменения или нажмите «Отмена», чтобы вернуться к списку.") : Ink.t("Disabled rules keep their position. Your rules are checked first.","Выключенные правила сохраняются на месте. Ваши правила проверяются первыми."); }
                 }
                 if root.page == 5: VerticalLayout {padding: 20px; spacing: 14px;
                     HorizontalLayout { height: 36px; spacing: 8px;
-                        Heading {text: "Монитор"; }
-                        Btn { width: 130px; caption: "Соединения"; chosen: !root.journal; clicked => {root.journal=false;} }
-                        Btn { width: 106px; caption: "Журнал"; chosen: root.journal; clicked => {root.journal=true;} }
-                        Btn { width: 116px; caption: root.paused ? "Продолжить" : "Пауза"; clicked => {root.paused=!root.paused;} }
+                        Heading {text: Ink.t("Monitor","Монитор"); }
+                        Btn { width: 130px; caption: Ink.t("Connections","Соединения"); chosen: !root.journal; clicked => {root.journal=false;} }
+                        Btn { width: 106px; caption: Ink.t("Log","Журнал"); chosen: root.journal; clicked => {root.journal=true;} }
+                        Btn { width: 116px; caption: root.paused ? Ink.t("Resume","Продолжить") : Ink.t("Pause","Пауза"); clicked => {root.paused=!root.paused;} }
                     }
-                    if !root.journal: Entry {hint: "Поиск по приложению"; value <=> root.app-filter;}
+                    if !root.journal: Entry {hint: Ink.t("Search apps","Поиск по приложению"); value <=> root.app-filter;}
                     Rectangle { background: Ink.surface; border-radius: 20px; clip: true;
                         if root.journal: ListView {for event in root.events: Rectangle {height: 46px;
                             Label {x: 16px; width: parent.width - 32px; text: event; font-size: 14px;}
@@ -684,7 +687,7 @@ export component App inherits Window {
                             HorizontalLayout {padding-left: 16px; padding-right: 16px; spacing: 12px;
                                 VerticalLayout {padding-top: 7px; padding-bottom: 7px;
                                     Label {text: app.title; font-weight: 600;}
-                                    Small {text: "Соединения   ·   " + app.count;}
+                                    Small {text: Ink.t("Connections   ·   ","Соединения   ·   ") + app.count;}
                                 }
                                 Label {width: 122px; text: "↓  " + app.down; color: Ink.signal; horizontal-alignment: right;}
                                 Label {width: 122px; text: "↑  " + app.up; color: Ink.muted; horizontal-alignment: right;}
@@ -693,41 +696,41 @@ export component App inherits Window {
                         }}
                         if root.journal ? root.events.length == 0 : root.apps.length == 0: Small {
                             horizontal-alignment: center;
-                            text: root.journal ? "Нет событий" : !root.ready ? "Ядро остановлено" : root.app-filter != "" ? "Нет совпадений" : "Нет активных соединений";
+                            text: root.journal ? Ink.t("No events","Нет событий") : !root.ready ? Ink.t("Core stopped","Ядро остановлено") : root.app-filter != "" ? Ink.t("No matches","Нет совпадений") : Ink.t("No active connections","Нет активных соединений");
                         }
                     }
-                    Small {height: 20px; text: root.journal ? "Последние 100 событий демона. Журнал хранится только в памяти." : "Трафик активных соединений через ядро. Пауза останавливает только обновление списка.";}
+                    Small {height: 20px; text: root.journal ? Ink.t("The last 100 daemon events are kept in memory only.","Последние 100 событий демона. Журнал хранится только в памяти.") : Ink.t("Traffic through the core. Pausing freezes the list and keeps connections running.","Трафик активных соединений через ядро. Пауза останавливает только обновление списка.");}
                 }
                 if root.page == 3: VerticalLayout {padding:20px;spacing:root.changing-tab ? 23px : 16px;
                     animate spacing {duration:root.changing-tab ? 0ms : Ink.smooth;easing:ease-out;}
                     HorizontalLayout {height:36px;spacing:6px;
-                        for item[i] in ["Подключение","Автозапуск","Вид и звук","Ядро"]: Btn {
+                        for item[i] in [Ink.t("Connection","Подключение"),Ink.t("Startup","Автозапуск"),Ink.t("Look & sound","Вид и звук"),Ink.t("Core","Ядро")]: Btn {
                             caption:item;chosen:root.settings-tab == i;clicked => {root.settings-tab=i;root.confirm-remove=false;}
                         }
                     }
                     if root.settings-tab == 0: VerticalLayout {spacing:12px;
-                        Heading {height:32px;text:"Подключение";}
+                        Heading {height:32px;text:Ink.t("Connection","Подключение");}
                         Rectangle {height:195px;border-radius:20px;background:Ink.surface;
                          VerticalLayout {padding:16px;spacing:10px;
                             HorizontalLayout { height: 36px; spacing: 6px;
-                            Label { text: "Кнопка на главной"; }
+                            Label { text: Ink.t("Home button","Кнопка на главной"); }
                             Btn { width: 106px; caption: "TUN"; chosen: root.prefer-tun; enabled: root.service && !root.connected && !root.busy;
                                 clicked => {root.method(true);} }
-                            Btn { width: 176px; caption: "Системный прокси"; chosen: !root.prefer-tun; enabled: !root.connected && !root.busy;
+                            Btn { width: 176px; caption: Ink.t("System proxy","Системный прокси"); chosen: !root.prefer-tun; enabled: !root.connected && !root.busy;
                                 clicked => {root.method(false);} }
                         }
-                        Small {height:20px;text:root.connected ? "Для смены режима сначала отключитесь." : "TUN работает для всей системы. Прокси подходит для браузеров.";}
+                        Small {height:20px;text:root.connected ? Ink.t("Disconnect before switching modes.","Для смены режима сначала отключитесь.") : Ink.t("TUN covers the entire system. A proxy works with browsers and compatible apps.","TUN работает для всей системы. Прокси подходит для браузеров.");}
                             Line {}
                             HorizontalLayout {height: 36px; spacing: 8px;
-                                    Label { text: "Режим TUN"; }
-                                    Btn { width: 150px; chosen: root.tun; caption: root.tun ? "Отключить" : "Включить";
+                                    Label { text: Ink.t("TUN mode","Режим TUN"); }
+                                    Btn { width: 150px; chosen: root.tun; caption: root.tun ? Ink.t("Disconnect","Отключить") : Ink.t("Enable","Включить");
                                         enabled: root.service && root.online && !root.busy && (root.tun || (!root.proxy && !root.other && root.active != "direct"));
                                         clicked => {root.confirm-remove=false;root.act("tun",root.tun ? "off" : "on","");} }
                                 }
                                 HorizontalLayout { height: 36px;
-                            Label { text: "Системный прокси Windows"; }
+                            Label { text: Ink.t("Windows system proxy","Системный прокси Windows"); }
                             Btn { width: 150px; enabled: !root.busy && !root.other && !root.tun && ((root.ready && root.active != "direct") || root.proxy);
-                                caption: root.proxy ? "Выключить" : "Включить";
+                                caption: root.proxy ? Ink.t("Disable","Выключить") : Ink.t("Enable","Включить");
                                 clicked => {root.act("proxy",root.proxy ? "off" : "on","");} }
                         }
 
@@ -735,95 +738,99 @@ export component App inherits Window {
                         }Rectangle {height:122px;border-radius:20px;background:Ink.surface;
                          VerticalLayout {padding:16px;spacing:10px;
                             HorizontalLayout {height: 36px; spacing: 8px;
-                                    Label {text: root.service ? "Служба Windows   ·   Работает" : root.installed ? "Служба остановлена" : "Служба Windows";}
-                                    if root.installed && !root.service: Btn {width: 112px; caption:"Запустить"; enabled: !root.busy; clicked => {root.act("service","start","");}}
+                                    Label {text: root.service ? Ink.t("Windows service   ·   Running","Служба Windows   ·   Работает") : root.installed ? Ink.t("Service stopped","Служба остановлена") : Ink.t("Windows service","Служба Windows");}
+                                    if root.installed && !root.service: Btn {width: 112px; caption:Ink.t("Start","Запустить"); enabled: !root.busy; clicked => {root.act("service","start","");}}
                                     Btn {width: 150px; primary: !root.installed; enabled: !root.busy && !root.tun && !root.boot-tun;
-                                        caption: !root.installed ? "Установить" : root.confirm-remove ? "Подтвердить" : "Удалить";
+                                        caption: !root.installed ? Ink.t("Install","Установить") : root.confirm-remove ? Ink.t("Confirm","Подтвердить") : Ink.t("Delete","Удалить");
                                         clicked => {if root.installed && !root.confirm-remove {root.confirm-remove=true;} else {root.act("service",root.installed ? "remove" : "install","");root.confirm-remove=false;}} }
                                 }
                                 Small { height: 42px; wrap: word-wrap;
-                            text: root.confirm-remove ? "Подтвердите удаление службы или откройте другую вкладку для отмены." : !root.installed ? "Установка потребует прав администратора один раз. Подключение включается отдельно." : root.boot-tun ? "TUN включится до входа в Windows, даже если отключить его сейчас. Действует для всего ПК." : root.proxy || root.other ? "Сначала отключите системный прокси." : root.active == "direct" ? "Сначала выберите конфиг." : root.tun ? "Ранний запуск доступен во вкладке «Автозапуск»." : "Включите TUN, чтобы сохранить текущий конфиг для запуска до входа в Windows."; }
+                            text: root.confirm-remove ? Ink.t("Confirm service removal or switch tabs to cancel.","Подтвердите удаление службы или откройте другую вкладку для отмены.") : !root.installed ? Ink.t("Installation requires administrator approval once. Connect separately.","Установка потребует прав администратора один раз. Подключение включается отдельно.") : root.boot-tun ? Ink.t("TUN will start for the entire PC before sign-in, even if you disconnect now.","TUN включится до входа в Windows, даже если отключить его сейчас. Действует для всего ПК.") : root.proxy || root.other ? Ink.t("Turn off the system proxy first.","Сначала отключите системный прокси.") : root.active == "direct" ? Ink.t("Select a profile first.","Сначала выберите конфиг.") : root.tun ? Ink.t("Early startup is available under Startup.","Ранний запуск доступен во вкладке «Автозапуск».") : Ink.t("Enable TUN to save the current profile for startup before sign-in.","Включите TUN, чтобы сохранить текущий конфиг для запуска до входа в Windows."); }
 
                          }
                         }
                         Rectangle {vertical-stretch:1;}
                     }
                     if root.settings-tab == 1: VerticalLayout {spacing:12px;
-                        Heading {height:32px;text:"Запуск вместе с Windows";}
+                        Heading {height:32px;text:Ink.t("Start with Windows","Запуск вместе с Windows");}
                         Rectangle {height:120px;border-radius:20px;background:Ink.surface;
                          VerticalLayout {padding:16px;spacing:10px;
                             HorizontalLayout {height: 36px; spacing: 8px;
-                                    Label { text: "TUN при загрузке Windows"; }
-                                    Btn { width: 150px; chosen: root.boot-tun; caption: root.boot-tun ? "Включено" : "Выключено";
+                                    Label { text: Ink.t("Start TUN at boot","TUN при загрузке Windows"); }
+                                    Btn { width: 150px; chosen: root.boot-tun; caption: root.boot-tun ? Ink.t("On","Включено") : Ink.t("Off","Выключено");
                                         enabled: root.service && !root.busy && (root.boot-tun || (root.tun && root.ready));
                                         clicked => {root.act("boot",root.boot-tun ? "off" : "on","");} }
-                                }Small {height:42px;wrap:word-wrap;text:root.boot-tun ? "Служба подключит весь ПК до входа в систему. Отключение на главной не отменяет автозапуск." : !root.service ? "Установите и запустите службу в разделе «Подключение»." : "Подключитесь через TUN, затем включите этот параметр для раннего запуска.";}
+                                }Small {height:42px;wrap:word-wrap;text:root.boot-tun ? Ink.t("The service connects the entire PC before sign-in. Disconnecting now keeps startup enabled.","Служба подключит весь ПК до входа в систему. Отключение на главной не отменяет автозапуск.") : !root.service ? Ink.t("Install and start the service under Connection.","Установите и запустите службу в разделе «Подключение».") : Ink.t("Connect using TUN, then enable this option to start before sign-in.","Подключитесь через TUN, затем включите этот параметр для раннего запуска.");}
                          }
                         }Rectangle {height:188px;border-radius:20px;background:Ink.surface;
                          VerticalLayout {padding:16px;spacing:10px;
                             HorizontalLayout { height: 36px; spacing: 6px;
-                        Label { text: "При входе в Windows"; }
-                        for choice[i] in ["Выкл.", "В трей", "С прокси"]: Btn {
+                        Label { text: Ink.t("At sign-in","При входе в Windows"); }
+                        for choice[i] in [Ink.t("Off","Выкл."), Ink.t("Tray only","В трей"), Ink.t("With proxy","С прокси")]: Btn {
                             width: i == 0 ? 80px : 126px; caption: choice; chosen: root.login-mode == i;
                             enabled: !root.saving-login && (i != 2 || (root.active != "direct" && !root.boot-tun && !root.tun));
                             clicked => {if root.login-mode != i {root.login(i);}}
                         }
                     }
-                    Small {height: 42px; wrap:word-wrap; text: root.saving-login ? "Планировщик Windows…" : root.login-note != "" ? root.login-note : "Тихий запуск без окна. При закрытии окна приложение остаётся в трее."; }
+                    Small {height: 42px; wrap:word-wrap; text: root.saving-login ? Ink.t("Windows Task Scheduler…","Планировщик Windows…") : root.login-note != "" ? root.login-note : Ink.t("Starts silently in the system tray. Closing the window keeps the app running.","Тихий запуск без окна. При закрытии окна приложение остаётся в трее."); }
                     Line {}
-                        Small {height:44px;wrap:word-wrap;text:root.boot-tun ? "Для значка в трее выберите «В трей». Служба TUN запускается независимо." : "«В трей» запускает ядро без смены системного прокси. «С прокси» также меняет настройки Windows.";}
+                        Small {height:44px;wrap:word-wrap;text:root.boot-tun ? Ink.t("Choose Tray only to show the icon at sign-in. The TUN service starts separately.","Для значка в трее выберите «В трей». Служба TUN запускается независимо.") : Ink.t("Tray only starts the core and leaves proxy settings unchanged. With proxy also enables the Windows proxy.","«В трей» запускает ядро без смены системного прокси. «С прокси» также меняет настройки Windows.");}
                          }
                         }
                         Rectangle {vertical-stretch:1;}
                     }
                     if root.settings-tab == 2: VerticalLayout {spacing:12px;
-                        Heading {height:32px;text:"Вид и звук";}
+                        HorizontalLayout {height:36px;spacing:6px;
+                            Heading {text:Ink.t("Language","Язык");}
+                            Btn {width:118px;caption:"English";chosen:!Ink.russian;clicked=>{root.language(false);}}
+                            Btn {width:118px;caption:"Русский";chosen:Ink.russian;clicked=>{root.language(true);}}
+                        }
                         Rectangle {height:204px;border-radius:20px;background:Ink.surface;
                          VerticalLayout {padding:16px;spacing:10px;
                             HorizontalLayout { spacing: 6px; height: 42px;
-                        Label { text: "Оформление"; }
-                        for s[i] in ["Системное","Светлое","Тёмное"]: Btn { y: 3px; width: 112px; caption: s; chosen: root.theme-index == i; clicked => {root.theme(i);} }
+                        Label { text: Ink.t("Theme","Оформление"); }
+                        for s[i] in [Ink.t("System","Системное"),Ink.t("Light","Светлое"),Ink.t("Dark","Тёмное")]: Btn { y: 3px; width: 112px; caption: s; chosen: root.theme-index == i; clicked => {root.theme(i);} }
                     }
                     Line {}
                         HorizontalLayout {height:48px;spacing:8px;
-                            VerticalLayout {Label {text:"Список серверов";font-weight:600;} Small {text:"Высота строки";}}
-                            for label[i] in ["Обычная","Компактная"]: Btn {width:118px;caption:label;chosen:Ink.compact == (i == 1);clicked => {root.style(Ink.quick,i == 1);}}
+                            VerticalLayout {Label {text:Ink.t("Server list","Список серверов");font-weight:600;} Small {text:Ink.t("Row height","Высота строки");}}
+                            for label[i] in [Ink.t("Standard","Обычная"),Ink.t("Compact","Компактная")]: Btn {width:118px;caption:label;chosen:Ink.compact == (i == 1);clicked => {root.style(Ink.quick,i == 1);}}
                         }
                         HorizontalLayout {height:48px;spacing:8px;
-                            VerticalLayout {Label {text:"Анимации";font-weight:600;} Small {text:"Переходы и отклик кнопок";}}
-                            for label[i] in ["Выкл.","Плавные","Быстрые"]: Btn {width:96px;caption:label;chosen:!Ink.motion ? i == 0 : Ink.quick ? i == 2 : i == 1;clicked => {root.style(i == 2,Ink.compact);root.effects(i != 0,Ink.sounds);}}
+                            VerticalLayout {Label {text:Ink.t("Animations","Анимации");font-weight:600;} Small {text:Ink.t("Transitions and button feedback","Переходы и отклик кнопок");}}
+                            for label[i] in [Ink.t("Off","Выкл."),Ink.t("Smooth","Плавные"),Ink.t("Fast","Быстрые")]: Btn {width:96px;caption:label;chosen:!Ink.motion ? i == 0 : Ink.quick ? i == 2 : i == 1;clicked => {root.style(i == 2,Ink.compact);root.effects(i != 0,Ink.sounds);}}
                         }
                          }
                         }Rectangle {height:82px;border-radius:20px;background:Ink.surface;
                          VerticalLayout {padding:16px;spacing:10px;
                             HorizontalLayout {height:48px;spacing:8px;
-                            VerticalLayout {Label {text:"Звуки";font-weight:600;} Small {text:"Нажатия и результат действий";}}
-                            Btn {width:118px;caption:"Проверить";enabled:Ink.sounds;clicked => {Ink.sound(1);}}
-                        Btn {width:118px;chosen:Ink.sounds;caption:Ink.sounds ? "Включены" : "Выключены";clicked => {root.effects(Ink.motion,!Ink.sounds);}}
+                            VerticalLayout {Label {text:Ink.t("Sounds","Звуки");font-weight:600;} Small {text:Ink.t("Clicks and action feedback","Нажатия и результат действий");}}
+                            Btn {width:118px;caption:Ink.t("Test","Проверить");enabled:Ink.sounds;clicked => {Ink.sound(1);}}
+                        Btn {width:118px;chosen:Ink.sounds;caption:Ink.sounds ? Ink.t("On","Включены") : Ink.t("Off","Выключены");clicked => {root.effects(Ink.motion,!Ink.sounds);}}
                         }
                          }
                         }
                         Rectangle {vertical-stretch:1;}
                     }
                     if root.settings-tab == 3: VerticalLayout {spacing:12px;
-                        Heading {height:32px;text:"Управление ядром";}
+                        Heading {height:32px;text:Ink.t("Core controls","Управление ядром");}
                         Rectangle {height:120px;border-radius:20px;background:Ink.surface;
                          VerticalLayout {padding:16px;spacing:10px;
                             HorizontalLayout { height: 38px;
-                        Label { text: "Перезапуск прервёт соединения"; }
-                        Btn { y: 2px; width: 150px; caption: "Перезапустить"; enabled: root.ready && !root.busy; clicked => {root.act("restart","","");} }
+                        Label { text: Ink.t("Restarting will interrupt connections","Перезапуск прервёт соединения"); }
+                        Btn { y: 2px; width: 150px; caption: Ink.t("Restart","Перезапустить"); enabled: root.ready && !root.busy; clicked => {root.act("restart","","");} }
                     }
                     HorizontalLayout { height: 38px;
-                        Label { text: root.tun ? "Ядро TUN" : "Локальное ядро"; }
-                        Btn { width: 150px; caption: root.ready ? "Остановить" : "Запустить";
+                        Label { text: root.tun ? Ink.t("TUN core","Ядро TUN") : Ink.t("Local core","Локальное ядро"); }
+                        Btn { width: 150px; caption: root.ready ? Ink.t("Stop","Остановить") : Ink.t("Start","Запустить");
                             enabled: !root.busy && root.online; clicked => {root.act(root.ready ? "stop" : "start","","");} }
                     }
 
                          }
                         }Rectangle {height:104px;border-radius:20px;background:Ink.surface;
                          VerticalLayout {padding:16px;spacing:10px;
-                            Pair {title:"Локальный прокси";value:"127.0.0.1:17890   ·   HTTP / SOCKS5";}
-                        Small {height:40px;wrap:word-wrap;text:"Адрес для программ с ручной настройкой прокси. Для подключения выберите конфиг и запустите ядро.";}
+                            Pair {title:Ink.t("Local proxy","Локальный прокси");value:"127.0.0.1:17890   ·   HTTP / SOCKS5";}
+                        Small {height:40px;wrap:word-wrap;text:Ink.t("For apps with manual proxy settings. Select a profile and start the core to connect.","Адрес для программ с ручной настройкой прокси. Для подключения выберите конфиг и запустите ядро.");}
                          }
                         }
                         Rectangle {vertical-stretch:1;}
@@ -835,7 +842,7 @@ export component App inherits Window {
             Rectangle { background: Ink.side; height: 36px;
                 Rectangle { x: 22px; width: 8px; height: 8px; border-radius: 4px; background: root.failure ? Ink.alert : root.connected && root.ready ? Ink.accent : Ink.muted; }
                 Small { x: 40px; width: parent.width - 60px; color: root.failure ? Ink.alert : Ink.muted;
-                    text: root.busy ? "Выполняется…" : root.note != "" ? root.note : !root.online ? "Нет связи с демоном" : root.tun ? (root.ready ? "TUN   ·   " + root.mode : "Ожидание ядра TUN") : root.other ? "В Windows включён другой прокси" : root.proxy ? "Системный прокси   ·   " + root.mode : root.ready ? "Ядро готово   ·   Системный прокси выключен" : "Ядро остановлено   ·   Доступны сохранённые конфиги"; }
+                    text: root.busy ? Ink.t("Working…","Выполняется…") : root.note != "" ? root.note : !root.online ? Ink.t("Daemon unavailable","Нет связи с демоном") : root.tun ? (root.ready ? "TUN   ·   " + root.mode : Ink.t("Waiting for TUN core","Ожидание ядра TUN")) : root.other ? Ink.t("Another Windows proxy is on","В Windows включён другой прокси") : root.proxy ? Ink.t("System proxy   ·   ","Системный прокси   ·   ") + root.mode : root.ready ? Ink.t("Core ready   ·   System proxy off","Ядро готово   ·   Системный прокси выключен") : Ink.t("Core stopped   ·   Saved profiles available","Ядро остановлено   ·   Доступны сохранённые конфиги"); }
             }
         }
     }
@@ -848,12 +855,12 @@ export component App inherits Window {
             VerticalLayout {padding: 20px; spacing: 10px;
                 HorizontalLayout { height: 36px;
                     Heading {text: root.menu-name;}
-                    Btn {width: 80px; caption: "Закрыть"; clicked => {root.menu-name="";}}
+                    Btn {width: 80px; caption: Ink.t("Close","Закрыть"); clicked => {root.menu-name="";}}
                 }
-                Small {height: 20px; text: root.active == root.menu-name ? "Активный конфиг" : "Правила можно изменить без подключения";}
-                Btn {caption: "Редактировать правила"; primary:true; clicked => {root.open-rules(root.menu-name);root.menu-name="";}}
-                if !root.menu-local: Btn {caption: "Автообновление и HWID"; clicked => {root.sub-edit=root.menu-name;root.menu-name="";}}
-                Btn {caption: root.menu-name == root.active ? "Открыть серверы" : "Выбрать и открыть серверы"; clicked => {root.act("use",root.menu-name,"");root.menu-name="";}}
+                Small {height: 20px; text: root.active == root.menu-name ? Ink.t("Active profile","Активный конфиг") : Ink.t("You can edit rules while disconnected","Правила можно изменить без подключения");}
+                Btn {caption: Ink.t("Edit rules","Редактировать правила"); primary:true; clicked => {root.open-rules(root.menu-name);root.menu-name="";}}
+                if !root.menu-local: Btn {caption: Ink.t("Auto-update and HWID","Автообновление и HWID"); clicked => {root.sub-edit=root.menu-name;root.menu-name="";}}
+                Btn {caption: root.menu-name == root.active ? Ink.t("Open servers","Открыть серверы") : Ink.t("Select and open servers","Выбрать и открыть серверы"); clicked => {root.act("use",root.menu-name,"");root.menu-name="";}}
             }
         }
     }
@@ -865,22 +872,22 @@ export component App inherits Window {
             TouchArea {}
             VerticalLayout { padding: 22px; spacing: 12px;
                 Heading { text: root.sub-edit; height: 22px; }
-                Small { text: root.last-update == 0 ? "Нет данных об обновлении" : "Обновлено " + root.age(root.now-minutes - root.last-update) + (root.next-update > 0 && root.interval == root.saved-interval ? "   ·   Следующее " + root.remaining(root.next-update - root.now-minutes) : ""); height: 18px; }
+                Small { text: root.last-update == 0 ? Ink.t("No update history","Нет данных об обновлении") : Ink.t("Updated ","Обновлено ") + root.age(root.now-minutes - root.last-update) + (root.next-update > 0 && root.interval == root.saved-interval ? Ink.t("   ·   Next update ","   ·   Следующее ") + root.remaining(root.next-update - root.now-minutes) : ""); height: 18px; }
                 Line {}
                 HorizontalLayout { height: 36px;
-                    Label { text: "Автообновление"; }
+                    Label { text: Ink.t("Auto-update","Автообновление"); }
                     Choice { width: 152px; model: root.intervals; current-index <=> root.interval; }
                 }
                 HorizontalLayout {height: 36px;
-                    Label { text: "Передавать HWID"; }
-                    Btn { width: 152px; chosen: root.send-id; caption: root.send-id ? "Включено" : "Выключено";
+                    Label { text: Ink.t("Send HWID","Передавать HWID"); }
+                    Btn { width: 152px; chosen: root.send-id; caption: root.send-id ? Ink.t("On","Включено") : Ink.t("Off","Выключено");
                         enabled: !root.busy; clicked => {root.send-id=!root.send-id;} }
                 }
-                Small {height: 38px; wrap: word-wrap; text: "При включении провайдер получит хеш идентификатора устройства и версию Windows при следующем обновлении."; }
+                Small {height: 38px; wrap: word-wrap; text: Ink.t("Your provider will receive a device ID hash and Windows version on the next update.","При включении провайдер получит хеш идентификатора устройства и версию Windows при следующем обновлении."); }
                 HorizontalLayout {height: 36px; spacing: 12px;
                     Rectangle {horizontal-stretch:1;}
-                    Btn {width: 96px; caption: "Отмена"; enabled: !root.busy; clicked => { root.sub-edit=""; } }
-                    Btn {width: 124px; caption: "Сохранить"; primary: true; enabled: !root.busy;
+                    Btn {width: 96px; caption: Ink.t("Cancel","Отмена"); enabled: !root.busy; clicked => { root.sub-edit=""; } }
+                    Btn {width: 124px; caption: Ink.t("Save","Сохранить"); primary: true; enabled: !root.busy;
                         clicked => {root.configure(root.sub-edit,root.interval,root.send-id);} }
                 }
             }
@@ -897,11 +904,11 @@ export component App inherits Window {
                     background: config.active ? Ink.pick : pick.has-hover ? Ink.hover : transparent;
                     HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 10px;
                         Label { text: config.name; font-weight: 600; }
-                        Small { text: config.active ? "✓  Выбран" : "Выбрать"; width: 78px; color: Ink.accent; horizontal-alignment: right; }
+                        Small { text: config.active ? Ink.t("✓  Selected","✓  Выбран") : Ink.t("Select","Выбрать"); width: 78px; color: Ink.accent; horizontal-alignment: right; }
                     }
                     pick := TouchArea { enabled: !root.busy && root.online; mouse-cursor: pointer; clicked => {root.picking=false; if !config.active {root.act("use",config.name,"");}} } }
                 }
-                Btn {caption: "Все конфиги  →"; clicked => {root.picking=false; root.page=2;} }
+                Btn {caption: Ink.t("All profiles  →","Все конфиги  →"); clicked => {root.picking=false; root.page=2;} }
             }
         }
     }

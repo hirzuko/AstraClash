@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 mod actions;
 pub mod desktop;
+pub mod language;
 mod links;
 mod profiles;
 pub mod routing;
@@ -429,13 +430,39 @@ pub async fn entry(cli: bool) -> Result<()> {
 }
 
 async fn menu() -> Result<()> {
+    language::load();
+    use language::tr;
     use std::io::{self, Write};
     println!("AstraClash   |   127.0.0.1:17890");
     loop {
-        println!("\n1  Состояние        2  Запустить ядро    3  Остановить ядро");
-        println!("4  Включить прокси Windows              5  Отключить прокси Windows");
-        println!("6  Выбрать сервер   7  Проверить пинг    8  Режим");
-        println!("9  Выбрать профиль  0  Закрыть меню");
+        println!(
+            "{}",
+            tr(
+                "\n1  Status           2  Start core       3  Stop core",
+                "\n1  Состояние        2  Запустить ядро    3  Остановить ядро"
+            )
+        );
+        println!(
+            "{}",
+            tr(
+                "4  Enable Windows proxy                 5  Disable Windows proxy",
+                "4  Включить прокси Windows              5  Отключить прокси Windows"
+            )
+        );
+        println!(
+            "{}",
+            tr(
+                "6  Select server    7  Test latency     8  Mode",
+                "6  Выбрать сервер   7  Проверить пинг    8  Режим"
+            )
+        );
+        println!(
+            "{}",
+            tr(
+                "9  Select profile   0  Exit menu",
+                "9  Выбрать профиль  0  Закрыть меню"
+            )
+        );
         fn prompt(text: &str) -> Result<String> {
             print!("{text} ");
             io::stdout().flush()?;
@@ -459,12 +486,18 @@ async fn menu() -> Result<()> {
                 "5" => "proxy off".into(),
                 "6" | "7" => {
                     dispatch(vec!["groups".into()]).await?;
-                    let group = prompt("Номер группы (0 — назад):")?;
+                    let group = prompt(tr(
+                        "Group number (0 to go back):",
+                        "Номер группы (0 — назад):",
+                    ))?;
                     if group == "0" {
                         return Ok(());
                     }
                     dispatch(vec!["nodes".into(), group.clone().into()]).await?;
-                    let node = prompt("Номер сервера (0 — назад):")?;
+                    let node = prompt(tr(
+                        "Server number (0 to go back):",
+                        "Номер сервера (0 — назад):",
+                    ))?;
                     if node == "0" {
                         return Ok(());
                     }
@@ -474,7 +507,7 @@ async fn menu() -> Result<()> {
                 "8" => format!("mode {}", prompt("rule / global / direct:")?),
                 "9" => {
                     dispatch(vec!["list".into()]).await?;
-                    format!("use {}", prompt("Имя профиля:")?)
+                    format!("use {}", prompt(tr("Profile name:", "Имя профиля:"))?)
                 }
                 _ => return Ok(()),
             };

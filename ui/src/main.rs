@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #![windows_subsystem = "windows"]
 mod configs;
+use daemon::language::{russian, tr};
 mod feedback;
 mod platform;
 mod startup;
@@ -44,8 +45,8 @@ fn delay_key(value: &str) -> u32 {
 
 #[test]
 fn delay_sort_is_numeric() {
-    assert!(delay_key("9 мс") < delay_key("100 мс"));
-    assert!(delay_key("100 мс") < delay_key("Сбой"));
+    assert!(delay_key(tr("9 ms", "9 мс")) < delay_key(tr("100 ms", "100 мс")));
+    assert!(delay_key(tr("100 ms", "100 мс")) < delay_key(tr("Failed", "Сбой")));
     assert_eq!(delay_key(""), u32::MAX);
 }
 fn rows(previous: ModelRc<Row>, v: Vec<Row>) -> ModelRc<Row> {
@@ -64,19 +65,58 @@ fn rows(previous: ModelRc<Row>, v: Vec<Row>) -> ModelRc<Row> {
 }
 fn volume(n: u64) -> String {
     if n >= 1 << 30 {
-        format!("{:.2} ГБ", n as f64 / 1073741824.)
+        if russian() {
+            format!("{:.2} ГБ", n as f64 / 1073741824.)
+        } else {
+            format!("{:.2} GB", n as f64 / 1073741824.)
+        }
     } else {
-        speed(n as f32).trim_end_matches("/с").to_string()
+        speed(n as f32).trim_end_matches(tr("/s", "/с")).to_string()
     }
 }
 fn speed(n: f32) -> String {
     if n >= 1048576. {
-        format!("{:.1} МБ/с", n / 1048576.)
+        if russian() {
+            format!("{:.1} МБ/с", n / 1048576.)
+        } else {
+            format!("{:.1} MB/s", n / 1048576.)
+        }
     } else if n >= 1024. {
-        format!("{:.1} КБ/с", n / 1024.)
+        if russian() {
+            format!("{:.1} КБ/с", n / 1024.)
+        } else {
+            format!("{:.1} KB/s", n / 1024.)
+        }
     } else {
-        format!("{n:.0} Б/с")
+        if russian() {
+            format!("{n:.0} Б/с")
+        } else {
+            format!("{n:.0} B/s")
+        }
     }
+}
+fn update_status(ui: &App, s: &Snapshot) {
+    ui.set_status(
+        if s.starting {
+            tr("Starting", "Запускается")
+        } else if !s.ready {
+            tr("Core stopped", "Ядро остановлено")
+        } else if s.proxy == "on" {
+            tr("Proxy is on", "Прокси включён")
+        } else {
+            tr("Core running", "Ядро работает")
+        }
+        .into(),
+    );
+    ui.set_mode(
+        match s.mode.as_str() {
+            "rule" => tr("Rules", "Правила"),
+            "global" => tr("Global", "Глобальный"),
+            "direct" => tr("Direct", "Напрямую"),
+            _ => "—",
+        }
+        .into(),
+    );
 }
 impl View {
     fn refresh(&self, ui: &App) {
@@ -98,7 +138,12 @@ impl View {
         let mut nodes = vec![];
         let filter = ui.get_filter().to_lowercase();
         let group = s.groups.get(self.group);
-        ui.set_current_group(group.map(|g| g.name.as_str()).unwrap_or("Серверы").into());
+        ui.set_current_group(
+            group
+                .map(|g| g.name.as_str())
+                .unwrap_or(tr("Servers", "Серверы"))
+                .into(),
+        );
         ui.set_selectable(group.is_some_and(|g| g.selectable));
         let names = group.map(|g| &g.nodes).unwrap_or(&self.preview.nodes);
         for (i, n) in names.iter().enumerate() {
@@ -116,9 +161,9 @@ impl View {
                 .map(String::as_str)
                 .unwrap_or_else(|| {
                     if s.groups.iter().any(|g| g.name == *n) {
-                        "Группа"
+                        tr("Group", "Группа")
                     } else {
-                        "Встроенный"
+                        tr("Built-in", "Встроенный")
                     }
                 });
             if !n.to_lowercase().contains(&filter) && !protocol.to_lowercase().contains(&filter) {
@@ -151,7 +196,12 @@ impl View {
                     .iter()
                     .filter(|p| p.name.to_lowercase().contains(&filter))
                     .map(|p| ProcessInfo {
-                        title: p.name.as_str().into(),
+                        title: if p.name == "Без имени" {
+                            tr("Unnamed", "Без имени")
+                        } else {
+                            p.name.as_str()
+                        }
+                        .into(),
                         count: p.count as i32,
                         up: volume(p.up).into(),
                         down: volume(p.down).into(),
@@ -161,7 +211,7 @@ impl View {
             ui.set_events(ModelRc::new(VecModel::from(
                 s.events
                     .iter()
-                    .map(|line| line.as_str().into())
+                    .map(|line| daemon::language::event(line).into())
                     .collect::<Vec<_>>(),
             )));
         }
@@ -212,27 +262,7 @@ impl View {
         }
         ui.set_proxy(s.proxy == "on");
         ui.set_other(s.proxy == "other");
-        ui.set_status(
-            if s.starting {
-                "Запускается"
-            } else if !s.ready {
-                "Ядро остановлено"
-            } else if s.proxy == "on" {
-                "Прокси включён"
-            } else {
-                "Ядро работает"
-            }
-            .into(),
-        );
-        ui.set_mode(
-            match s.mode.as_str() {
-                "rule" => "Правила",
-                "global" => "Глобальный",
-                "direct" => "Напрямую",
-                _ => "—",
-            }
-            .into(),
-        );
+        update_status(ui, &s);
         if ui.get_active().as_str() != s.active {
             ui.set_edit_index(-1);
             ui.set_active(s.active.as_str().into());
@@ -334,6 +364,8 @@ fn main() -> anyhow::Result<()> {
         })
         .select()?;
     let ui = App::new()?;
+    daemon::language::load();
+    Ink::get(&ui).set_russian(russian());
     let window = ui.as_weak();
     ui.on_window_action(move |op| {
         let Some(app) = window.upgrade() else { return };
@@ -366,8 +398,13 @@ fn main() -> anyhow::Result<()> {
                         app.set_login_mode(value.parse().unwrap_or(-1));
                         app.set_login_note("".into());
                     }
-                    Err(_) => app
-                        .set_login_note("Не удалось получить доступ к планировщику Windows".into()),
+                    Err(_) => app.set_login_note(
+                        tr(
+                            "Could not access Windows Task Scheduler",
+                            "Не удалось получить доступ к планировщику Windows",
+                        )
+                        .into(),
+                    ),
                 }
             });
         });
@@ -474,6 +511,43 @@ fn main() -> anyhow::Result<()> {
         traffic: vec![(0., 0.); 60],
         last: Instant::now(),
     }));
+    let lang_view = view.clone();
+    let lang_ui = ui.as_weak();
+    ui.on_language(move |ru| {
+        let Some(ui) = lang_ui.upgrade() else { return };
+        if ru == russian() {
+            return;
+        }
+        if daemon::language::save(ru).is_err() {
+            ui.set_failure(true);
+            ui.set_note(tr("Could not save language", "Не удалось сохранить язык").into());
+            return;
+        }
+        Ink::get(&ui).set_russian(ru);
+        ui.set_note("".into());
+        ui.set_login_note("".into());
+        ui.set_failure(false);
+        let mut v = lang_view.borrow_mut();
+        update_status(&ui, &v.snap);
+        if let Ok(preview) = desktop::preview(&v.snap.active) {
+            v.preview = preview;
+        }
+        if let Some((name, data)) = &mut v.rules_scope
+            && let Ok(fresh) = desktop::preview(name)
+        {
+            *data = fresh;
+        }
+        for delay in v.delays.values_mut() {
+            let n = delay_key(delay);
+            *delay = if n == u32::MAX {
+                tr("Failed", "Сбой").into()
+            } else {
+                format!("{} {}", n, tr("ms", "мс"))
+            };
+        }
+        v.configs(&ui);
+        v.refresh(&ui);
+    });
     let (tx, rx) = mpsc::channel::<Task>();
     let (out, events) = mpsc::channel();
     let wake = ui.as_weak();
@@ -558,7 +632,13 @@ fn main() -> anyhow::Result<()> {
             && !ui.get_busy()
             && scoped.borrow_mut().open_rules(&ui, &name).is_err()
         {
-            ui.set_note("Не удалось открыть правила профиля".into());
+            ui.set_note(
+                tr(
+                    "Could not open profile rules",
+                    "Не удалось открыть правила профиля",
+                )
+                .into(),
+            );
             ui.set_failure(true);
         }
     });
@@ -577,7 +657,13 @@ fn main() -> anyhow::Result<()> {
             }
             Err(_) => {
                 ui.set_failure(true);
-                ui.set_note("Проверьте значение и направление правила".into());
+                ui.set_note(
+                    tr(
+                        "Check the rule value and destination",
+                        "Проверьте значение и направление правила",
+                    )
+                    .into(),
+                );
                 *rule_expiry.borrow_mut() = Instant::now() + Duration::from_secs(5);
             }
             _ => {}
@@ -603,7 +689,9 @@ fn main() -> anyhow::Result<()> {
                         true
                     });
                     if !saved {
-                        ui.set_note("Не удалось сохранить избранное".into());
+                        ui.set_note(
+                            tr("Could not save favorites", "Не удалось сохранить избранное").into(),
+                        );
                         ui.set_failure(true);
                         *action_expiry.borrow_mut() = Instant::now() + Duration::from_secs(5);
                     }
@@ -669,7 +757,13 @@ fn main() -> anyhow::Result<()> {
                 ui.set_address(text.split_whitespace().collect::<Vec<_>>().join(" ").into());
             } else {
                 ui.set_address("".into());
-                ui.set_note("Буфер пуст или текст слишком большой".into());
+                ui.set_note(
+                    tr(
+                        "Clipboard empty or text too long",
+                        "Буфер пуст или текст слишком большой",
+                    )
+                    .into(),
+                );
             }
         }
     });
@@ -745,7 +839,7 @@ fn main() -> anyhow::Result<()> {
                     ui.set_scanning(false);
                     ui.set_online(false);
                     ui.set_ready(false);
-                    ui.set_status("Нет связи".into());
+                    ui.set_status(tr("Offline","Нет связи").into());
                 }
             }
             if let Some((op, a, b, r)) = result {
@@ -778,8 +872,8 @@ fn main() -> anyhow::Result<()> {
                             .as_ref()
                             .ok()
                             .and_then(|s| s.rsplit_once(": "))
-                            .map(|(_, n)| n.replace(" ms", " мс"))
-                            .unwrap_or("Сбой".into());
+                            .map(|(_, n)| n.replace(" ms", tr(" ms"," мс")))
+                            .unwrap_or(tr("Failed","Сбой").into());
                         view.delays.insert(
                             (
                                 a.parse::<usize>().unwrap_or(1) - 1,
@@ -789,60 +883,60 @@ fn main() -> anyhow::Result<()> {
                         );
                         view.refresh(&ui);
                         if r.is_ok() {
-                            "Задержка измерена"
+                            tr("Latency measured","Задержка измерена")
                         } else {
-                            "Сервер не ответил"
+                            tr("No response from server","Сервер не ответил")
                         }
                     }
                     "configure" if r.is_ok() => {
                         ui.set_sub_edit("".into());
-                        "Настройки подписки сохранены"
+                        tr("Subscription settings saved","Настройки подписки сохранены")
                     }
-                    "configure" => "Не удалось сохранить. Возможно, подписка обновляется.",
+                    "configure" => tr("Could not save. An update may be in progress.","Не удалось сохранить. Возможно, подписка обновляется."),
                     "add" | "refresh"
                         if r.as_ref()
                             .is_err_and(|e| e.to_string() == "device limit reached") =>
                     {
-                        "Достигнут лимит устройств подписки"
+                        tr("Subscription device limit reached","Достигнут лимит устройств подписки")
                     }
                     "add" | "refresh"
                         if r.as_ref().is_err_and(|e| e.to_string() == "profile busy") =>
                     {
-                        "Подписка уже обновляется"
+                        tr("Subscription update in progress","Подписка уже обновляется")
                     }
                     "add" if r.is_ok() => {
                         ui.set_profile_name("".into());
                         ui.set_importing(false);
-                        "Конфиг сохранён. Выберите его для перехода к серверам."
+                        tr("Profile saved. Select it to view servers.","Конфиг сохранён. Выберите его для перехода к серверам.")
                     }
-                    "rules" if r.is_ok() => "Правила сохранены",
-                    "rules" => "Не удалось применить правила. Проверьте конфиг и версию демона.",
-                    "refresh" if r.is_ok() => "Подписка обновлена",
-                    "refresh" => "Обновление не удалось. Проверьте подписку и цели правил.",
-                    "add" => "Проверьте уникальность имени, формат Clash YAML или ссылки серверов.",
+                    "rules" if r.is_ok() => tr("Rules saved","Правила сохранены"),
+                    "rules" => tr("Could not apply rules. Check the profile and daemon version.","Не удалось применить правила. Проверьте конфиг и версию демона."),
+                    "refresh" if r.is_ok() => tr("Subscription updated","Подписка обновлена"),
+                    "refresh" => tr("Update failed. Check your subscription and rule destinations.","Обновление не удалось. Проверьте подписку и цели правил."),
+                    "add" => tr("Check the profile name, Clash YAML or server links.","Проверьте уникальность имени, формат Clash YAML или ссылки серверов."),
                     "service" if r.is_err() => {
-                        "Действие отменено или служба недоступна. Проверьте права и файлы сборки."
+                        tr("Action canceled or service unavailable. Check permissions and installation files.","Действие отменено или служба недоступна. Проверьте права и файлы сборки.")
                     }
-                    "service" if a == "remove" => "Служба удалена",
-                    "service" => "Служба готова. TUN включается отдельно.",
+                    "service" if a == "remove" => tr("Service removed","Служба удалена"),
+                    "service" => tr("Service ready. Enable TUN separately.","Служба готова. TUN включается отдельно."),
                     "tun" if r.is_err() => {
-                        "Не удалось переключить TUN. Проверьте службу, конфиг и другие прокси."
+                        tr("Could not switch TUN. Check the service, profile and other proxies.","Не удалось переключить TUN. Проверьте службу, конфиг и другие прокси.")
                     }
-                    "tun" if a == "off" => "TUN отключён",
-                    "tun" => "TUN включён",
-                    "boot" if r.is_err() => "Не удалось изменить запуск TUN",
-                    "boot" if a == "on" => "TUN будет запускаться при загрузке Windows",
-                    "boot" => "Ранний запуск TUN отключён",
+                    "tun" if a == "off" => tr("TUN is off","TUN отключён"),
+                    "tun" => tr("TUN is on","TUN включён"),
+                    "boot" if r.is_err() => tr("Could not change TUN startup","Не удалось изменить запуск TUN"),
+                    "boot" if a == "on" => tr("TUN will start at Windows boot","TUN будет запускаться при загрузке Windows"),
+                    "boot" => tr("Early TUN startup disabled","Ранний запуск TUN отключён"),
                     "proxy" | "connect" if r.is_err() => {
-                        "Проверьте настройки Windows и отключите другой прокси или PAC."
+                        tr("Check Windows settings and disable other proxies or PAC scripts.","Проверьте настройки Windows и отключите другой прокси или PAC.")
                     }
-                    _ if r.is_err() => "Не удалось выполнить действие. Проверьте состояние ядра.",
-                    "select" => "Сервер выбран",
+                    _ if r.is_err() => tr("Action failed. Check core status.","Не удалось выполнить действие. Проверьте состояние ядра."),
+                    "select" => tr("Server selected","Сервер выбран"),
                     "use" => {
                         ui.set_page(1);
-                        "Конфиг выбран"
+                        tr("Profile selected","Конфиг выбран")
                     }
-                    _ => "Готово",
+                    _ => tr("Done","Готово"),
                 };
                 ui.set_note(message.into());
                 *expiry.borrow_mut() = Instant::now() + Duration::from_secs(5);

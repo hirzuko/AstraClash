@@ -3,26 +3,29 @@ use super::{App, Config, ModelRc, RuleItem, VecModel, View, desktop};
 use daemon::routing::{KINDS, Rule};
 use slint::SharedString;
 
-const LABELS: [&str; 6] = [
-    "Домен и поддомены",
-    "Домен",
-    "Ключевое слово",
-    "Имя процесса",
-    "Путь программы",
-    "IP-подсеть",
-];
+use daemon::language::tr;
+fn labels() -> [&'static str; 6] {
+    [
+        tr("Domain and subdomains", "Домен и поддомены"),
+        tr("Domain", "Домен"),
+        tr("Keyword", "Ключевое слово"),
+        tr("Process name", "Имя процесса"),
+        tr("Application path", "Путь программы"),
+        tr("IP subnet", "IP-подсеть"),
+    ]
+}
 
 fn label(kind: &str) -> &str {
     KINDS
         .iter()
         .position(|k| *k == kind)
-        .map(|i| LABELS[i])
+        .map(|i| labels()[i])
         .unwrap_or(kind)
 }
 fn destination(name: &str) -> &str {
     match name {
-        "DIRECT" => "Напрямую",
-        "REJECT" => "Блокировать",
+        "DIRECT" => tr("Direct", "Напрямую"),
+        "REJECT" => tr("Block", "Блокировать"),
         s => s,
     }
 }
@@ -34,7 +37,12 @@ fn summary(p: &desktop::Preview) -> String {
     let mut protocols = p.protocols.values().map(String::as_str).collect::<Vec<_>>();
     protocols.sort_unstable();
     protocols.dedup();
-    format!("Серверы: {}   ·   {}", p.nodes.len(), protocols.join(", "))
+    format!(
+        "{}: {}   ·   {}",
+        tr("Servers", "Серверы"),
+        p.nodes.len(),
+        protocols.join(", ")
+    )
 }
 
 impl View {
@@ -74,24 +82,26 @@ impl View {
                 local: info.is_some_and(|p| p.local),
                 detail: info
                     .map(summary)
-                    .unwrap_or_else(|| "Не удалось прочитать конфиг".into())
+                    .unwrap_or_else(|| {
+                        tr("Could not read profile", "Не удалось прочитать конфиг").into()
+                    })
                     .into(),
                 quota: info
                     .map(|p| {
                         if p.local {
-                            "Локальный список"
+                            tr("Local list", "Локальный список")
                         } else {
                             p.quota.as_str()
                         }
                     })
                     .filter(|s| !s.is_empty())
-                    .unwrap_or("Подписка")
+                    .unwrap_or(tr("Subscription", "Подписка"))
                     .into(),
             });
         }
         ui.set_profiles(ModelRc::new(VecModel::from(configs)));
         ui.set_details(if s.active == "direct" {
-            "Прямое соединение".into()
+            tr("Direct connection", "Прямое соединение").into()
         } else {
             summary(&self.preview).into()
         });
@@ -131,7 +141,7 @@ impl View {
     }
     fn load_rules(&self, ui: &App) {
         ui.set_rule_profile(self.rules_name().into());
-        ui.set_conditions(strings(LABELS.into_iter()));
+        ui.set_conditions(strings(labels().into_iter()));
         ui.set_destinations(strings(
             self.rule_data().targets.iter().map(|t| destination(t)),
         ));
@@ -166,7 +176,7 @@ impl View {
                     push(
                         i,
                         kind,
-                        "Остальной трафик",
+                        tr("Other traffic", "Остальной трафик"),
                         fields.next().unwrap_or_default(),
                     );
                 } else if KINDS.contains(&kind) {
@@ -177,7 +187,7 @@ impl View {
                         fields.next().unwrap_or_default(),
                     );
                 } else {
-                    push(i, "Подписка", text, "");
+                    push(i, tr("Subscription", "Подписка"), text, "");
                 }
             }
         } else {

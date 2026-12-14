@@ -1,23 +1,31 @@
 # AstraClash · Beta
 
-Нативный клиент для Windows x64 на Rust и Slint. Поддерживает TUN, системный прокси, подписки, выбор серверов и отдельные правила для каждого конфига.
+[<kbd>　Русская версия　</kbd>](README.ru.md)
 
-**Проект в бете. Обновления будут редкими и могут прекратиться совсем.** Аудит безопасности не проводился. Сборки не подписаны.
+AstraClash is a native Windows x64 client built with Rust and Slint. It supports TUN and system proxy modes, subscription imports, server selection, and separate routing rules for each profile.
 
-## Первый запуск
+**This project is in beta. Updates will be infrequent and may stop entirely.** The builds are unsigned and have not undergone a security audit. The current app interface is in Russian.
 
-1. В [Releases](https://github.com/hirzuko/AstraClash/releases) выберите установщик или распакуйте Portable в отдельную папку с правом записи.
-2. Запустите `astraclash.exe`. В «Конфигах» добавьте свою подписку или ссылку на сервер.
-3. Выберите сервер. Для TUN установите службу в «Настройки → Подключение». Windows запросит права администратора. Перед подключением отключите другой VPN.
+## Getting started
 
-Меню «⋯» на карточке конфига открывает его правила. Крестик закрывает окно. Чтобы отключиться и завершить работу, выберите «Выйти из AstraClash» в трее.
+1. Download the installer from [Releases](https://github.com/hirzuko/AstraClash/releases) or extract the portable ZIP to a writable folder.
+2. Run `astraclash.exe`. Open **Profiles** (Конфиги) and add a subscription URL or a server link.
+3. Choose a server. To use TUN, install the Windows service under **Settings → Connection** (Настройки → Подключение). Windows will ask for administrator approval. Disconnect any other VPN before connecting.
 
-Portable хранит данные рядом с приложением. Зашифрованные профили привязаны к учётной записи Windows. Служба TUN и автозапуск настраиваются отдельно и остаются в системе после удаления папки.
+Use the **⋯** menu on a profile card to edit its routing rules. Closing the window leaves AstraClash running in the system tray. To disconnect and quit, right-click the tray icon and select **Exit AstraClash** (Выйти из AstraClash).
 
-## Сборка
+The portable build stores data next to the executable. Encrypted profiles are tied to your Windows account. Deleting the portable folder leaves the TUN service and any startup tasks in place. Disable those options in Settings before removing the folder.
 
-Нужны Rust с поддержкой edition 2024, MSVC и Windows SDK. Выполните `cargo build --locked --release --workspace`. Для упаковки распакуйте [ядро v1.19.35](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/mihomo-windows-amd64-v1-v1.19.35.zip) в `target/core` и запустите `./packaging/package.ps1` в PowerShell.
+## Building from source
 
-## Лицензия
+Install Rust with edition 2024 support, MSVC, and the Windows SDK. From the repository root, run
 
-AstraClash распространяется по [GPL-3.0-only](LICENSE). В сборку входит неизменённое ядро [MetaCubeX/mihomo v1.19.35](https://github.com/MetaCubeX/mihomo/tree/v1.19.35). [Исходный код ядра](https://github.com/MetaCubeX/mihomo/archive/refs/tags/v1.19.35.zip).
+```powershell
+cargo build --locked --release --workspace
+```
+
+To build the installer and portable ZIP, extract the [v1.19.35 core archive](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/mihomo-windows-amd64-v1-v1.19.35.zip) into `target/core`, then run `./packaging/package.ps1` in PowerShell.
+
+## License
+
+AstraClash is licensed under [GPL-3.0-only](LICENSE). The release packages include the unmodified [MetaCubeX/mihomo v1.19.35 core](https://github.com/MetaCubeX/mihomo/tree/v1.19.35). [Download the core source code](https://github.com/MetaCubeX/mihomo/archive/refs/tags/v1.19.35.zip).
